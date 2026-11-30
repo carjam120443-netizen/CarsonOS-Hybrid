@@ -35,30 +35,33 @@ static unsigned rx_head;
 static unsigned tx_head;
 static uint64_t rx_packets;
 static int ready;
+static int failure_stage;
+int e1000_failure_stage(void){return failure_stage;}
 static uint64_t phys(const void *p){uint64_t v=(uint64_t)(uintptr_t)p;if(v<KERNEL_VMA_BASE)return UINT64_MAX;uint64_t a=KERNEL_LMA_BASE+(v-KERNEL_VMA_BASE);return a<0x100000000ull?a:UINT64_MAX;}
 static void wr(uint32_t o,uint32_t v){regs[o/4]=v;__asm__ volatile("mfence":::"memory");}
 static uint32_t rd(uint32_t o){uint32_t v=regs[o/4];__asm__ volatile("lfence":::"memory");return v;}
 int e1000_init(const struct pci_device_info *d){
- ready=0;rx_packets=0;rx_head=0;tx_head=0;
- if(!d||d->vendor_id!=0x8086u||d->device_id!=0x100Eu||!memory_hhdm_offset())return 0;
- uint32_t bar=d->bar0;if((bar&1u)||(bar&6u)==4u)return 0;
- uint64_t mmio=(uint64_t)(bar&~0xFu);if(!mmio||UINT64_MAX-memory_hhdm_offset()<mmio)return 0;
+ ready=0;failure_stage=0;rx_packets=0;rx_head=0;tx_head=0;
+ if(!d||d->vendor_id!=0x8086u||d->device_id!=0x100Eu){failure_stage=1;return 0;}
+ if(!memory_hhdm_offset()){failure_stage=2;return 0;}
+ uint32_t bar=d->bar0;if((bar&1u)||(bar&6u)==4u){failure_stage=3;return 0;}
+ uint64_t mmio=(uint64_t)(bar&~0xFu);if(!mmio||UINT64_MAX-memory_hhdm_offset()<mmio){failure_stage=4;return 0;}
  /* PCI memory decoding and bus mastering must be enabled before the
   * first MMIO access and before the device can issue DMA transactions. */
- if(!pci_enable_memory_bus_master(d))return 0;
+ if(!pci_enable_memory_bus_master(d)){failure_stage=5;return 0;}
  regs=(volatile uint32_t *)memory_map_mmio(mmio, 0x6000u);
- if(!regs)return 0;
- uint64_t rp=phys(rx_ring),tp=phys(tx_ring);if(rp==UINT64_MAX||tp==UINT64_MAX||(rp&15u)||(tp&15u))return 0;
- for(unsigned i=0;i<RING_COUNT;++i){uint64_t rb=phys(rx_buffers[i]),tb=phys(tx_buffers[i]);if(rb==UINT64_MAX||tb==UINT64_MAX)return 0;
+ if(!regs){failure_stage=6;return 0;}
+ uint64_t rp=phys(rx_ring),tp=phys(tx_ring);if(rp==UINT64_MAX||tp==UINT64_MAX||(rp&15u)||(tp&15u)){failure_stage=7;return 0;}
+ for(unsigned i=0;i<RING_COUNT;++i){uint64_t rb=phys(rx_buffers[i]),tb=phys(tx_buffers[i]);if(rb==UINT64_MAX||tb==UINT64_MAX){failure_stage=8;return 0;}
   rx_ring[i].address=rb;rx_ring[i].length=0;rx_ring[i].checksum=0;rx_ring[i].status=0;rx_ring[i].errors=0;rx_ring[i].special=0;
   tx_ring[i].address=tb;tx_ring[i].length=0;tx_ring[i].checksum_offset=0;tx_ring[i].command=0;tx_ring[i].status=1;tx_ring[i].checksum_start=0;tx_ring[i].special=0;
  }
- wr(CTRL,rd(CTRL)|(1u<<26));unsigned wait;for(wait=0;wait<1000000u;++wait){if(!(rd(CTRL)&(1u<<26)))break;__asm__ volatile("pause");}if(wait==1000000u)return 0;
+ wr(CTRL,rd(CTRL)|(1u<<26));unsigned wait;for(wait=0;wait<1000000u;++wait){if(!(rd(CTRL)&(1u<<26)))break;__asm__ volatile("pause");}if(wait==1000000u){failure_stage=9;return 0;}
  wr(0x00D8,0xFFFFFFFFu);wr(0x00D0,0);for(unsigned i=0;i<128;++i){wr(MTA+i*4u,0);wr(VFTA+i*4u,0);}
- uint32_t ral=rd(RAL),rah=rd(RAH);if((rah&0x80000000u)==0&&ral==0&&rah==0)return 0;
+ uint32_t ral=rd(RAL),rah=rd(RAH);if((rah&0x80000000u)==0&&ral==0&&rah==0){failure_stage=10;return 0;}
  wr(RDBAL,(uint32_t)rp);wr(RDBAH,(uint32_t)(rp>>32));wr(RDLEN,sizeof(rx_ring));wr(RDH,0);wr(RDT,RING_COUNT-1);
  wr(TDBAL,(uint32_t)tp);wr(TDBAH,(uint32_t)(tp>>32));wr(TDLEN,sizeof(tx_ring));wr(TDH,0);wr(TDT,0);
- wr(TIPG,0x0060200Au);wr(TCTL,0x0004010Au);wr(RCTL,0x04008002u);ready=1;return 1;
+ wr(TIPG,0x0060200Au);wr(TCTL,0x0004010Au);wr(RCTL,0x04008002u);ready=1;failure_stage=0;return 1;
 }
 void e1000_poll(void){ /* Upper layers pull completed frames with e1000_receive_frame(). */ }
 int e1000_send_frame(const void *data,uint16_t length){
