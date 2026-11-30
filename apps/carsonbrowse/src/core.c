@@ -58,3 +58,20 @@ int cb_load(const char*a,cb_fetch_fn f,void*x,cb_document*d,unsigned*status){
  if(!f||!d||!cb_url_parse(a,&u)||!f(&u,response,sizeof(response),&got,x)||got>sizeof(response)||!cb_http_parse(response,got,&r))return 0;
  if(status)*status=r.status;return cb_html_to_text(r.body,r.body_length,d);
 }
+
+static int request_append(char *out,size_t cap,size_t *used,const char *value){
+ size_t n=strlen(value);if(*used+n>=cap)return 0;memcpy(out+*used,value,n);*used+=n;out[*used]=0;return 1;
+}
+int cb_http_request_build(const cb_url *url,char *out,size_t cap,size_t *written){
+ char port[6];unsigned value;size_t count=0;
+ if(written)*written=0;if(!url||!out||!cap||!written||strcmp(url->scheme,"http")||!url->host[0]||!url->path[0])return 0;
+ out[0]=0;
+ if(!request_append(out,cap,&count,"GET ")||!request_append(out,cap,&count,url->path)||!request_append(out,cap,&count," HTTP/1.0\r\nHost: ")||!request_append(out,cap,&count,url->host))return 0;
+ if(url->port!=80){
+  value=url->port;unsigned digits=0;do{port[digits++]=(char)('0'+value%10u);value/=10u;}while(value&&digits<sizeof(port));
+  if(!request_append(out,cap,&count,":"))return 0;
+  while(digits){char ch[2]={port[--digits],0};if(!request_append(out,cap,&count,ch))return 0;}
+ }
+ if(!request_append(out,cap,&count,"\r\nUser-Agent: CarsonBrowse/0.1-beta\r\nAccept: text/html, text/plain\r\nConnection: close\r\n\r\n"))return 0;
+ *written=count;return 1;
+}
