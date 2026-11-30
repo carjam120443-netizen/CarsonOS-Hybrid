@@ -891,6 +891,14 @@ static void run_command(void)
         output_line("E1000 DRIVER:", 0, ACCENT);
         output_line(e1000_is_ready() ? "INITIALIZED" : "NOT READY", 1, TEXT);
         output_line(e1000_link_up() ? "LINK: UP" : "LINK: DOWN", 2, TEXT);
+        if (!e1000_is_ready()) {
+            output_line("FAILURE STAGE:", 3, ACCENT);
+            char stage_text[4] = {
+                (char)('0' + (e1000_failure_stage() / 10u) % 10u),
+                (char)('0' + e1000_failure_stage() % 10u), 0, 0
+            };
+            output_line(stage_text + (stage_text[0] == '0'), 4, TEXT);
+        }
     } else if (text_equal(root, "fs")) {
         output_line("FILESYSTEM:", 0, ACCENT);
         output_line(fs_is_mounted() ? "FAT32: MOUNTED READ ONLY" : "FAT32: NOT MOUNTED", 1, TEXT);
