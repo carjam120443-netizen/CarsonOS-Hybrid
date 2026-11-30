@@ -1,36 +1,33 @@
-# CarsonBrowse
+# CarsonBrowse Beta
 
-CarsonBrowse is CarsonOS's native browser project, not Firefox or a Firefox rebrand.
+CarsonBrowse is the native CarsonOS browser project. It is an experimental, text-first browser core—not Firefox and not a rebrand.
 
-## Implemented foundation
+## Beta features in this milestone
 
-- Bounded HTTP URL parser (HTTP only; explicit ports and query paths).
-- HTTP/1.x response-header parser.
-- Basic HTML-to-text extraction, title capture, common named entities, and script/style suppression.
-- Back/forward history with 16 entries.
-- A transport callback API so a future CarsonNet socket layer can fetch pages without mixing I/O into parsers.
-- Host regression tests: run make carsonbrowse-check.
+- HTTP URL parsing with host, port, path, and query handling.
+- Bounded HTTP/1.x response parsing.
+- Bounded HTML-to-text extraction with title capture, common named entities, and script/style suppression.
+- Back/forward history (16 entries).
+- A transport callback boundary (cb_fetch_fn) for a future CarsonNet socket implementation.
+- Host-side regression checks: make carsonbrowse-check.
 
-The existing desktop menu entry and carsonbrowse shell command remain the OS-facing launcher/status hook.
+The desktop launcher and carsonbrowse shell hook identify the beta core. The parser can process a response supplied by a transport callback, but the current ISO does not yet have a connected browser window or live network transport.
 
-## Current limitations
+## Not yet available
 
-This is browser-engine groundwork, not a live browser yet. CarsonOS does not currently provide a working TCP/IP socket API, DNS resolver, HTTPS/TLS, user-mode process isolation, or a browser window/address bar. No live site can be fetched from the ISO until a real transport is connected to cb_fetch_fn.
+- HTTPS/TLS or certificate validation
+- TCP sockets, DNS resolution, DHCP, or an end-to-end HTTP transport
+- HTML links/navigation UI, CSS layout, images, JavaScript, downloads, or tabs
+- User-mode process isolation
 
-## Next implementation stages
+Do not enter passwords or other sensitive information into this prototype. It must not claim a connection is secure or silently downgrade HTTPS to HTTP.
 
-1. Finish the E1000 driver and safely map its MMIO BAR.
-2. Add packet buffers, ARP, IPv4, ICMP, UDP, TCP, DNS, and a bounded socket API in CarsonNet.
-3. Connect plain HTTP transport to cb_fetch_fn; add timeouts and redirect limits.
-4. Add CarsonTLS with certificate-chain and hostname validation. Never silently downgrade HTTPS to HTTP.
-5. Add a framebuffer window with address bar, page text, links, scrolling, back, forward, and reload.
-6. Expand HTML parsing and add a small CSS layout engine.
-7. Add image decoding; consider JavaScript only later through an isolated maintained engine.
+## CarsonNet foundations
 
-## Security boundaries
+The repository includes bounded Ethernet, IPv4, and UDP frame parsers plus ARP request, DHCP Discover, and DNS query packet builders. These are protocol building blocks only: they are not wired to the E1000 DMA rings and do not provide working internet access yet.
 
-- Treat all downloaded content as untrusted.
-- Keep parser buffers bounded.
-- Never execute downloaded scripts in kernel mode.
-- Do not label a connection secure without successful TLS certificate validation.
-- Move browser parsing into isolated userland once CarsonOS has process isolation. The callback API is groundwork, not permission to parse hostile content in ring 0.
+Wi-Fi hardware support is a separate future driver layer. The current target remains VirtualBox's emulated Intel PRO/1000 Ethernet adapter; no wireless chipset is supported.
+
+## Testing
+
+Run make carsonbrowse-check and make carsonnet-check with a host C compiler. A successful host test does not prove that the kernel boots or that network traffic works in a VM.
