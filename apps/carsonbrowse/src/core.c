@@ -145,7 +145,17 @@ int cb_html_to_text(const char *h, size_t n, cb_document *d)
             }
         }
         if (isspace((unsigned char)c)) { space = 1; continue; }
-        if (space && (title || d->text_length)) put(d, ' ');
+        if (space) {
+            if (title) {
+                size_t z = strlen(d->title);
+                if (z && z + 1 < sizeof(d->title)) {
+                    d->title[z] = ' ';
+                    d->title[z + 1] = 0;
+                }
+            } else if (d->text_length) {
+                put(d, ' ');
+            }
+        }
         space = 0;
         if (title) {
             size_t z = strlen(d->title);
