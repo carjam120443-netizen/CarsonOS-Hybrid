@@ -1302,7 +1302,9 @@ void kernel_main(void)
                                            "E1000: initialized; physical link is DOWN\n");
             carson_init_report("E1000 networking", 1);
         } else {
-            serial_write("E1000: initialization failed; check BAR/MMIO/DMA configuration\n");
+            serial_write("E1000: initialization failed at stage ");
+            serial_write_u64((uint64_t)e1000_failure_stage());
+            serial_write("\n");
             carson_init_report("E1000 networking", 0);
         }
     } else {
