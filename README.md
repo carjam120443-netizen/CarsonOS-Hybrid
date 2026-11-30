@@ -4,7 +4,7 @@
 
 The initial target is **x86_64 PCs**, with development and testing focused on virtual machines before any physical-hardware experiments.
 
-> **Project status:** Early kernel implementation. A minimal x86_64 kernel entry, serial logger, and NASM CPU helpers are now in place. Booting and ISO generation still need to be wired up and tested.
+> **Project status:** Experimental beta development. The repository includes the CarsonWM desktop prototype, CarsonBrowse's text-first HTTP parser/request core, an E1000 driver prototype, and CarsonNet packet-building/parsing foundations. Live internet access, HTTPS, Wi-Fi hardware support, and a complete browser UI are not implemented yet.
 
 ## Project goals
 
@@ -91,6 +91,8 @@ The kernel ELF can be built with `make` using an x86_64 GCC toolchain and NASM. 
 - [ ] Print kernel diagnostics and inspect boot information
 - [ ] Add GDT/IDT and interrupt handling
 - [ ] Implement physical and virtual memory management
+- [x] Add initial E1000 driver and CarsonNet packet foundations (hardware integration still pending)
+- [x] Add CarsonBrowse beta HTTP parser/request core (live transport pending)
 - [ ] Add basic drivers and a kernel debugging interface
 - [ ] Define the system-call ABI
 - [ ] Start CarsonShell and basic userland utilities
