@@ -1,6 +1,6 @@
 # CarsonOS Hybrid — Development Status
 
-_Last updated: 2026-11-24_
+_Last updated: 2026-11-30_
 
 This file is the project's handoff note: it records what is known about the current implementation, what has been tested, what still needs verification, and the next development steps. Update it whenever a milestone changes.
 
@@ -171,3 +171,16 @@ A successful GitHub Actions build only proves that the ISO build completed. It d
 - Preserve serial diagnostics until equivalent reliable debugging facilities exist.
 - Test experimental ISOs in VirtualBox first. Do not install early builds on the primary PC or on disks containing important data.
 - Update this document with the actual result after every meaningful test; distinguish **implemented**, **built**, and **tested successfully**.
+
+
+## 2026-11-30 — CarsonBrowse Beta and CarsonNet foundations
+
+Added since the previous handoff:
+
+- CarsonBrowse now has a bounded HTTP GET request builder and a regression test for request generation. Existing HTTP URL/response parsing, HTML-to-text extraction, and history remain the browser-core foundation.
+- The desktop launcher now identifies CarsonBrowse as a beta and prints its actual limitations rather than calling it an unbuilt application.
+- Added CarsonNet packet helpers for Ethernet, IPv4 (including header checksum validation), UDP, ARP request generation, DHCP Discover generation, and DNS query generation.
+- Added host-side CarsonNet tests and Makefile targets: make carsonbrowse-check and make carsonnet-check.
+- GitHub Actions now runs both host test targets before building the ISO.
+
+Important boundary: these are protocol/parser foundations, not an operational network stack. The E1000 driver is still deferred during boot; the new packet helpers are not wired to its DMA rings. No TCP, TLS, socket API, DHCP lease handling, DNS response resolver, or working internet transport exists. No Wi-Fi chipset driver exists. CarsonBrowse has no connected network transport or graphical browser window, and supports only the HTTP core path. Do not describe these components as tested on hardware or as providing live internet access until that work is completed.
