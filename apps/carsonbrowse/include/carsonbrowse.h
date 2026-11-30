@@ -18,5 +18,6 @@ int cb_history_visit(cb_history *history, const cb_url *url);
 int cb_history_back(cb_history *history, cb_url *out);
 int cb_history_forward(cb_history *history, cb_url *out);
 typedef int (*cb_fetch_fn)(const cb_url *, char *, size_t, size_t *, void *);
+int cb_http_request_build(const cb_url *url, char *out, size_t capacity, size_t *written);
 int cb_load(const char *address, cb_fetch_fn fetch, void *context, cb_document *document, unsigned *status);
 #endif
