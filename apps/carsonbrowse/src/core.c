@@ -95,15 +95,15 @@ static void put(cb_document *d, char c)
         d->text[d->text_length] = 0;
     }
 }
-static void decode(cb_document *d, const char *p, size_t n)
+static char decode(const char *p, size_t n)
 {
-    if (n == 3 && !memcmp(p, "amp", 3)) put(d, '&');
-    else if (n == 2 && !memcmp(p, "lt", 2)) put(d, '<');
-    else if (n == 2 && !memcmp(p, "gt", 2)) put(d, '>');
-    else if (n == 4 && !memcmp(p, "quot", 4)) put(d, '"');
-    else if (n == 4 && !memcmp(p, "apos", 4)) put(d, '\'');
-    else if (n == 4 && !memcmp(p, "nbsp", 4)) put(d, ' ');
-    else put(d, '&');
+    if (n == 3 && !memcmp(p, "amp", 3)) return '&';
+    if (n == 2 && !memcmp(p, "lt", 2)) return '<';
+    if (n == 2 && !memcmp(p, "gt", 2)) return '>';
+    if (n == 4 && !memcmp(p, "quot", 4)) return '"';
+    if (n == 4 && !memcmp(p, "apos", 4)) return '\'';
+    if (n == 4 && !memcmp(p, "nbsp", 4)) return ' ';
+    return '&';
 }
 int cb_html_to_text(const char *h, size_t n, cb_document *d)
 {
@@ -140,9 +140,8 @@ int cb_html_to_text(const char *h, size_t n, cb_document *d)
             while (j < n && j - start < 8 &&
                    isalnum((unsigned char)h[j])) ++j;
             if (j < n && h[j] == ';') {
-                decode(d, h + start, j - start);
+                c = decode(h + start, j - start);
                 i = j + 1;
-                continue;
             }
         }
         if (isspace((unsigned char)c)) { space = 1; continue; }
