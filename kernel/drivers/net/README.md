@@ -1,21 +1,22 @@
-# Network subsystem
+# CarsonNet subsystem
 
-Initial target: VirtualBox Intel PRO/1000 MT Desktop (82540EM), attached to NAT.
-AT&T home gateways use standard Ethernet, IPv4, DHCP, DNS, and TCP/IP; CarsonOS
-does not need a carrier-specific network driver.
+Initial hardware target: VirtualBox Intel PRO/1000 MT Desktop (82540EM), attached to NAT. A normal home gateway uses standard Ethernet, IPv4, DHCP, DNS, and TCP/IP; no carrier-specific network driver is required.
 
-This milestone adds PCI memory-space/bus-master enable, E1000 reset and MAC
-register checks, aligned static RX/TX descriptor rings and packet buffers,
-bootstrap DMA address translation for the current fixed kernel load mapping,
-polling receive descriptor recycling, link-state reporting, and the `net`
-shell command. The DMA mapping is temporary and must be replaced by a general
-physical allocator before arbitrary DMA allocations.
+## Implemented building blocks
 
-The `carpkg` shell surface includes read-only `help`, `repo`, `list`,
-`search`, and `installed` commands. The catalog is currently empty.
-Install/remove/update/upgrade are deliberately disabled.
+- Existing E1000 polling driver with static RX/TX descriptor rings and bounded frame-copy APIs.
+- Ethernet frame parser.
+- IPv4 packet parser with header-length, total-length, and header-checksum validation.
+- UDP datagram parser with length validation.
+- ARP request frame builder.
+- DHCP Discover frame builder.
+- DNS query builder.
+- Host tests via make carsonnet-check.
 
-Not implemented yet: Ethernet parsing/transmit, ARP, IPv4, UDP, DHCP, DNS,
-TCP, TLS, persistent package database, or package installation. Next: Ethernet
-RX/TX and ARP, then IPv4/UDP/DHCP, then DNS/TCP. Package installation requires
-secure transport, persistent storage, and integrity verification.
+## Integration status
+
+These protocol helpers are deliberately kept separate from hardware I/O. The E1000 driver is not enabled during boot, and the packet helpers are not yet connected to the RX/TX rings. DHCP lease management, ARP cache/replies, IPv4 routing, UDP sockets, DNS response parsing, TCP, TLS, and a socket API remain future work. Do not interpret the presence of packet builders as working internet access.
+
+Wi-Fi is not Ethernet: it needs 802.11 management/authentication, association, encryption, and chipset-specific radio drivers. This milestone adds no Wi-Fi chipset driver. A future CarsonWiFi layer should sit below the common network interface and support a specific documented adapter rather than pretending generic Wi-Fi support exists.
+
+Package installation remains disabled until secure transport, persistent storage, and integrity verification are implemented.
