@@ -477,7 +477,7 @@ static void draw_app_menu(void)
     rect(x + 8, y + 34, 204, 1, MUTED);
     text("CARSONSHELL", x + 14, y + 48, TEXT, 1);
     text("SYSTEM INFO", x + 14, y + 84, TEXT, 1);
-    text("CARSONBROWSE (COMING SOON)", x + 14, y + 120, MUTED, 1);
+    text("CARSONBROWSE BETA", x + 14, y + 120, ACCENT, 1);
 }
 
 static void draw_terminal_history(void);
@@ -1153,10 +1153,11 @@ static void handle_mouse_click(void)
             window_visible[0] = 1;
             window_minimized[0] = 0;
             app_menu_open = 0;
-            output_line("CARSONBROWSE LAUNCHER", 0, ACCENT);
-            output_line("NATIVE BROWSER ENGINE NOT BUILT YET.", 1, TEXT);
-            output_line("NEEDS TCP/IP, TLS, HTML, CSS, AND JAVASCRIPT.", 2, MUTED);
-            terminal_output_row += 3;
+            output_line("CARSONBROWSE BETA", 0, ACCENT);
+            output_line("TEXT-ONLY HTTP BROWSER CORE IS IN DEVELOPMENT.", 1, TEXT);
+            output_line("NO LIVE NETWORK, HTTPS, OR PAGE WINDOW YET.", 2, MUTED);
+            output_line("CARSONNET PACKET MODULES: EXPERIMENTAL.", 3, MUTED);
+            terminal_output_row += 4;
             return;
         }
         if (mouse_x < x || mouse_x >= x + 220 ||
