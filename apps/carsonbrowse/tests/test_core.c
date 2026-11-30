@@ -11,7 +11,7 @@ int main(void){
  const char*raw="HTTP/1.1 200 OK\r\nX-Test: yes\r\n\r\nhello";
  const char*html="<title>Demo</title><h1>Hello</h1><script>x</script><p>A &amp; B</p>";
  assert(cb_url_parse("http://example.com",&u)&&u.port==80&&!strcmp(u.path,"/"));
- assert(cb_url_parse("http://example.com:8080/path?q=1",&u)&&u.port==8080&&!strcmp(u.path,"/path?q=1"));
+ assert(cb_url_parse("http://example.com:8080/path?q=1",&u)&&u.port==8080&&!strcmp(u.path,"/path?q=1"));\n char request[512];size_t request_len=0;assert(cb_http_request_build(&u,request,sizeof(request),&request_len));assert(request_len==strlen(request)&&strstr(request,"GET /path?q=1 HTTP/1.0")&&strstr(request,"Host: example.com:8080")&&strstr(request,"CarsonBrowse/0.1-beta"));
  assert(!cb_url_parse("https://example.com",&u));assert(!cb_url_parse("http://user@example.com",&u));
  assert(cb_http_parse(raw,strlen(raw),&r)&&r.status==200&&r.body_length==5&&!memcmp(r.body,"hello",5));
  assert(cb_html_to_text(html,strlen(html),&d)&&!strcmp(d.title,"Demo"));
