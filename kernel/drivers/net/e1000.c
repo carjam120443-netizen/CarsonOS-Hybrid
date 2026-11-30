@@ -43,6 +43,9 @@ int e1000_init(const struct pci_device_info *d){
  if(!d||d->vendor_id!=0x8086u||d->device_id!=0x100Eu||!memory_hhdm_offset())return 0;
  uint32_t bar=d->bar0;if((bar&1u)||(bar&6u)==4u)return 0;
  uint64_t mmio=(uint64_t)(bar&~0xFu);if(!mmio||UINT64_MAX-memory_hhdm_offset()<mmio)return 0;
+ /* PCI memory decoding and bus mastering must be enabled before the
+  * first MMIO access and before the device can issue DMA transactions. */
+ if(!pci_enable_memory_bus_master(d))return 0;
  regs=(volatile uint32_t *)memory_map_mmio(mmio, 0x6000u);
  if(!regs)return 0;
  uint64_t rp=phys(rx_ring),tp=phys(tx_ring);if(rp==UINT64_MAX||tp==UINT64_MAX||(rp&15u)||(tp&15u))return 0;
@@ -50,7 +53,6 @@ int e1000_init(const struct pci_device_info *d){
   rx_ring[i].address=rb;rx_ring[i].length=0;rx_ring[i].checksum=0;rx_ring[i].status=0;rx_ring[i].errors=0;rx_ring[i].special=0;
   tx_ring[i].address=tb;tx_ring[i].length=0;tx_ring[i].checksum_offset=0;tx_ring[i].command=0;tx_ring[i].status=1;tx_ring[i].checksum_start=0;tx_ring[i].special=0;
  }
- if(!pci_enable_memory_bus_master(d))return 0;
  wr(CTRL,rd(CTRL)|(1u<<26));unsigned wait;for(wait=0;wait<1000000u;++wait){if(!(rd(CTRL)&(1u<<26)))break;__asm__ volatile("pause");}if(wait==1000000u)return 0;
  wr(0x00D8,0xFFFFFFFFu);wr(0x00D0,0);for(unsigned i=0;i<128;++i){wr(MTA+i*4u,0);wr(VFTA+i*4u,0);}
  uint32_t ral=rd(RAL),rah=rd(RAH);if((rah&0x80000000u)==0&&ral==0&&rah==0)return 0;
