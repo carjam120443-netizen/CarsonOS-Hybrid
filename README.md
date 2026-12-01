@@ -4,7 +4,7 @@
 
 The initial target is **x86_64 PCs**, with development and testing focused on virtual machines before any physical-hardware experiments.
 
-> **Project status:** Experimental beta development. The repository includes the CarsonWM desktop prototype, CarsonBrowse's text-first HTTP parser/request core, an E1000 driver prototype, and CarsonNet packet-building/parsing foundations. Live internet access, HTTPS, Wi-Fi hardware support, and a complete browser UI are not implemented yet.
+> **Project status:** Experimental beta development. The repository includes the CarsonWM desktop prototype, CarsonBrowse's text-first HTTP parser/request core, an E1000 driver prototype, and CarsonNet packet-building/parsing foundations. Live internet access, DHCP/IP configuration, HTTPS, Wi-Fi hardware support, and a complete browser UI are not implemented yet. CarsonShell includes initial `net status`, `net up`, and `net help` diagnostics for the VirtualBox E1000 adapter.
 
 ## Project goals
 
