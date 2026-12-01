@@ -327,6 +327,8 @@ static void boot_log(const char *message)
 #define KBD_DATA 0x60
 #define KBD_STATUS 0x64
 static char command[64];
+static struct pci_device_info net_device;
+static int net_device_known;
 #define PACKAGE_CATALOG_CAPACITY 8192u
 #define TERMINAL_HISTORY_LINES 64u
 static uint8_t package_catalog[PACKAGE_CATALOG_CAPACITY];
@@ -837,6 +839,81 @@ static void carpkg_run(unsigned argc, char *argv[])
     }
 }
 
+static void net_help(void)
+{
+    output_line("NET STATUS - SHOW DEVICE AND LINK", 0, TEXT);
+    output_line("NET UP - INITIALIZE / RETRY E1000", 1, TEXT);
+    output_line("NET DHCP - DHCP CLIENT NOT IMPLEMENTED", 2, MUTED);
+    output_line("NET WIFI - NO WIFI DRIVER YET", 3, MUTED);
+}
+
+static void net_run(unsigned argc, char *argv[])
+{
+    const char *sub = argc > 1 ? argv[1] : "status";
+
+    if (text_equal(sub, "help") || text_equal(sub, "--help")) {
+        net_help();
+    } else if (text_equal(sub, "status") || text_equal(sub, "stat")) {
+        output_line("CARSONNET STATUS", 0, ACCENT);
+        output_line(e1000_is_ready() ? "E1000 CONTROLLER: READY" :
+                    "E1000 CONTROLLER: NOT READY", 1, TEXT);
+        output_line(e1000_is_ready() ?
+                    (e1000_link_up() ? "PHYSICAL LINK: UP" : "PHYSICAL LINK: DOWN") :
+                    "PHYSICAL LINK: UNAVAILABLE", 2, TEXT);
+        output_line("DHCP / IPV4 CONFIG: NOT IMPLEMENTED", 3, MUTED);
+        output_line("INTERNET ACCESS: NOT AVAILABLE YET", 4, MUTED);
+    } else if (text_equal(sub, "up") || text_equal(sub, "start")) {
+        if (e1000_is_ready()) {
+            output_line("E1000 ALREADY INITIALIZED", 0, ACCENT);
+            output_line(e1000_link_up() ? "PHYSICAL LINK: UP" :
+                        "PHYSICAL LINK: DOWN", 1, TEXT);
+            output_line("DHCP CLIENT IS NOT IMPLEMENTED", 2, MUTED);
+            output_line("NO IP ADDRESS HAS BEEN CONFIGURED", 3, MUTED);
+        } else if (!pci_find_e1000(&net_device)) {
+            net_device_known = 0;
+            output_line("NO SUPPORTED E1000 ADAPTER FOUND", 0, MUTED);
+            output_line("USE VIRTUALBOX INTEL PRO/1000 (82540EM)", 1, TEXT);
+            output_line("CHECK VM NETWORK ADAPTER SETTINGS", 2, TEXT);
+            output_line("THEN RUN: NET UP", 3, ACCENT);
+        } else {
+            net_device_known = 1;
+            if (e1000_init(&net_device)) {
+                output_line("E1000 INITIALIZED SUCCESSFULLY", 0, ACCENT);
+                output_line(e1000_link_up() ? "PHYSICAL LINK: UP" :
+                            "PHYSICAL LINK: DOWN", 1, TEXT);
+                output_line("DHCP CLIENT IS NOT IMPLEMENTED", 2, MUTED);
+                output_line("NO IP ADDRESS HAS BEEN CONFIGURED", 3, MUTED);
+            } else {
+                output_line("E1000 INITIALIZATION FAILED", 0, MUTED);
+                output_line("FAILURE STAGE:", 1, TEXT);
+                char stage_text[4] = {
+                    (char)('0' + (e1000_failure_stage() / 10u) % 10u),
+                    (char)('0' + e1000_failure_stage() % 10u), 0, 0
+                };
+                output_line(stage_text + (stage_text[0] == '0'), 2, TEXT);
+                output_line("CHECK SERIAL LOG FOR DRIVER DETAILS", 3, MUTED);
+            }
+        }
+    } else if (text_equal(sub, "dhcp")) {
+        output_line("DHCP CLIENT NOT IMPLEMENTED", 0, MUTED);
+        output_line("NO IP ADDRESS OR DEFAULT ROUTE IS SET", 1, TEXT);
+    } else if (text_equal(sub, "wifi")) {
+        output_line("WIFI SUPPORT NOT IMPLEMENTED", 0, MUTED);
+        output_line("CURRENT DRIVER TARGET: VIRTUALBOX E1000", 1, TEXT);
+    } else if (text_equal(sub, "ping")) {
+        output_line("PING NOT IMPLEMENTED: ICMP IS MISSING", 0, MUTED);
+    } else if (text_equal(sub, "dns")) {
+        output_line("DNS RESOLVER NOT IMPLEMENTED", 0, MUTED);
+        output_line("ONLY A DNS QUERY BUILDER EXISTS", 1, TEXT);
+    } else if (text_equal(sub, "ip") || text_equal(sub, "config")) {
+        output_line("IP CONFIGURATION NOT IMPLEMENTED", 0, MUTED);
+        output_line("DHCP / STATIC IPV4 SETUP IS NOT READY", 1, TEXT);
+    } else {
+        output_line("UNKNOWN NET COMMAND", 0, MUTED);
+        output_line("TYPE NET HELP", 1, TEXT);
+    }
+}
+
 static void run_command(void)
 {
     command[command_len] = 0;
@@ -848,7 +925,7 @@ static void run_command(void)
     unsigned lines = text_equal(root, "help") ? 8 :
                      text_equal(root, "about") ? 3 :
                      text_equal(root, "fetch") ? 4 :
-                     text_equal(root, "net") ? 3 :
+                     text_equal(root, "net") ? 5 :
                      text_equal(root, "fs") ? 3 :
                      text_equal(root, "carpkg") ? 5 :
                      text_equal(root, "carsonbrowse") || text_equal(root, "firefox") ? 4 :
@@ -871,7 +948,7 @@ static void run_command(void)
         output_line("ABOUT - ABOUT CARSONOS", 2, TEXT);
         output_line("FETCH - SHOW SYSTEM INFO", 3, TEXT);
         output_line("TEST_PANIC - TEST PANIC SCREEN", 4, TEXT);
-        output_line("NET - NETWORK STATUS", 5, TEXT);
+        output_line("NET [STATUS|UP|DHCP|WIFI|HELP]", 5, TEXT);
         output_line("CARPKG - PACKAGE MANAGER", 6, TEXT);
         output_line("CARSONBROWSE - BROWSER STATUS", 7, TEXT);
     } else if (text_equal(root, "clear")) {
@@ -888,17 +965,7 @@ static void run_command(void)
         output_line("BOOT: LIMINE", 2, TEXT);
         output_line("FRAMEBUFFER: ACTIVE", 3, TEXT);
     } else if (text_equal(root, "net")) {
-        output_line("E1000 DRIVER:", 0, ACCENT);
-        output_line(e1000_is_ready() ? "INITIALIZED" : "NOT READY", 1, TEXT);
-        output_line(e1000_link_up() ? "LINK: UP" : "LINK: DOWN", 2, TEXT);
-        if (!e1000_is_ready()) {
-            output_line("FAILURE STAGE:", 3, ACCENT);
-            char stage_text[4] = {
-                (char)('0' + (e1000_failure_stage() / 10u) % 10u),
-                (char)('0' + e1000_failure_stage() % 10u), 0, 0
-            };
-            output_line(stage_text + (stage_text[0] == '0'), 4, TEXT);
-        }
+        net_run(argc, argv);
     } else if (text_equal(root, "fs")) {
         output_line("FILESYSTEM:", 0, ACCENT);
         output_line(fs_is_mounted() ? "FAT32: MOUNTED READ ONLY" : "FAT32: NOT MOUNTED", 1, TEXT);
