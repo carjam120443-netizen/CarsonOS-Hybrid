@@ -19,6 +19,7 @@ Primary repository: https://github.com/carjam120443-netizen/CarsonOS-Hybrid
 | COM1 serial logging | Confirmed working | Earlier log successfully printed kernel boot messages. |
 | Framebuffer request and drawing code | Implemented, not yet confirmed working | The last reported serial log said `Framebuffer: unavailable`. A later request-ID fix was pushed, but a successful framebuffer response has not yet been confirmed in the available development notes. |
 | CarsonOS boot splash | Implemented in source | Depends on successful framebuffer initialization; a black screen was previously reported. |
+| CarsonNet shell controls | Implemented in source, needs VM verification | `net status`, `net up`, and `net help` inspect/retry the VirtualBox E1000 controller. DHCP, IP configuration, DNS resolution, ping, and live internet transport are not implemented. |
 | CarsonShell prompt and command handling | Present in source, needs VM verification | Current source polls the PS/2 controller and implements `help`, `clear`, and `about`. Do not assume keyboard input works until tested. |
 | CarsonWM / desktop | Initial prototype implemented, not yet VM-tested | Basic desktop, Terminal and System Info windows, taskbar, and Tab-based focus switching are in `kernel/main.c`. No mouse or window dragging yet. |
 
@@ -184,3 +185,15 @@ Added since the previous handoff:
 - GitHub Actions now runs both host test targets before building the ISO.
 
 Important boundary: these are protocol/parser foundations, not an operational network stack. The E1000 driver is still deferred during boot; the new packet helpers are not wired to its DMA rings. No TCP, TLS, socket API, DHCP lease handling, DNS response resolver, or working internet transport exists. No Wi-Fi chipset driver exists. CarsonBrowse has no connected network transport or graphical browser window, and supports only the HTTP core path. Do not describe these components as tested on hardware or as providing live internet access until that work is completed.
+
+
+## 2026-11-30 — CarsonNet shell controls
+
+Added CarsonShell network commands for the existing VirtualBox E1000 driver:
+
+- `net` or `net status`: reports controller readiness, physical link state, and the current lack of IP/internet support.
+- `net up`: retries PCI discovery and E1000 initialization when the controller is not already initialized.
+- `net help`: lists supported and planned network commands.
+- `net dhcp`, `net ip`, `net dns`, and `net ping`: currently return explicit not-implemented messages rather than pretending to configure networking.
+
+This is a command/control milestone only. It does not add DHCP lease handling, an IP address, routing, DNS resolution, ICMP, TCP, TLS, or Wi-Fi. Build and boot the new ISO in VirtualBox, configure the VM adapter as **Intel PRO/1000 MT Desktop (82540EM)** with **NAT** or **Bridged Adapter**, and run `net status`. If the controller is not ready, try `net up`. A reported physical link is not proof of internet access.
