@@ -328,7 +328,6 @@ static void boot_log(const char *message)
 #define KBD_STATUS 0x64
 static char command[64];
 static struct pci_device_info net_device;
-static int net_device_known;
 #define PACKAGE_CATALOG_CAPACITY 8192u
 #define TERMINAL_HISTORY_LINES 64u
 static uint8_t package_catalog[PACKAGE_CATALOG_CAPACITY];
@@ -870,13 +869,11 @@ static void net_run(unsigned argc, char *argv[])
             output_line("DHCP CLIENT IS NOT IMPLEMENTED", 2, MUTED);
             output_line("NO IP ADDRESS HAS BEEN CONFIGURED", 3, MUTED);
         } else if (!pci_find_e1000(&net_device)) {
-            net_device_known = 0;
             output_line("NO SUPPORTED E1000 ADAPTER FOUND", 0, MUTED);
             output_line("USE VIRTUALBOX INTEL PRO/1000 (82540EM)", 1, TEXT);
             output_line("CHECK VM NETWORK ADAPTER SETTINGS", 2, TEXT);
             output_line("THEN RUN: NET UP", 3, ACCENT);
         } else {
-            net_device_known = 1;
             if (e1000_init(&net_device)) {
                 output_line("E1000 INITIALIZED SUCCESSFULLY", 0, ACCENT);
                 output_line(e1000_link_up() ? "PHYSICAL LINK: UP" :
