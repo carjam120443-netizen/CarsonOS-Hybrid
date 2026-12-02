@@ -1157,7 +1157,7 @@ static void handle_mouse_click(void)
             output_line("CARSONBROWSE BETA", 0, ACCENT);
             output_line("TEXT-ONLY HTTP BROWSER CORE IS IN DEVELOPMENT.", 1, TEXT);
             output_line("NO LIVE NETWORK, HTTPS, OR PAGE WINDOW YET.", 2, MUTED);
-            output_line("CARSONNET PACKET MODULES: EXPERIMENTAL.", 3, MUTED);
+            output_line("NETWORKING IS DISABLED IN THIS BUILD.", 3, MUTED);
             terminal_output_row += 4;
             return;
         }
