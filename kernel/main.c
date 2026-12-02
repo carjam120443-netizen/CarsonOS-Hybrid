@@ -1,8 +1,6 @@
 #include <stdint.h>
 #include "include/arch.h"
 #include "include/memory.h"
-#include "include/pci.h"
-#include "include/net.h"
 #include "include/ata.h"
 #include "include/fat32.h"
 #include "../build/generated/package_catalog.h"
@@ -327,7 +325,6 @@ static void boot_log(const char *message)
 #define KBD_DATA 0x60
 #define KBD_STATUS 0x64
 static char command[64];
-static struct pci_device_info net_device;
 #define PACKAGE_CATALOG_CAPACITY 8192u
 #define TERMINAL_HISTORY_LINES 64u
 static uint8_t package_catalog[PACKAGE_CATALOG_CAPACITY];
@@ -799,7 +796,7 @@ static void carpkg_run(unsigned argc, char *argv[])
         int catalog_ready = catalog_load(&catalog_size);
         output_line(!catalog_ready ? "PACKAGE CATALOG: UNAVAILABLE" :
                     (catalog_from_disk ? "PACKAGE CATALOG: FAT32 OVERRIDE" : "PACKAGE CATALOG: EMBEDDED"), 1, TEXT);
-        output_line(e1000_is_ready() ? "NETWORK DEVICE: READY" : "NETWORK DEVICE: NOT READY", 2, TEXT);
+        output_line("NETWORK: DISABLED IN OFFLINE BUILD", 2, MUTED);
         output_line("ONLINE REPO SYNC: NOT IMPLEMENTED", 3, MUTED);
     } else if (text_equal(sub, "installed")) {
         output_line("INSTALLED PACKAGE DATABASE MISSING", 0, MUTED);
@@ -840,79 +837,6 @@ static void carpkg_run(unsigned argc, char *argv[])
     } else {
         output_line("UNKNOWN CARPKG SUBCOMMAND", 0, MUTED);
         output_line("TYPE CARPKG HELP", 1, TEXT);
-    }
-}
-
-static void net_help(void)
-{
-    output_line("NET STATUS - SHOW DEVICE AND LINK", 0, TEXT);
-    output_line("NET UP - INITIALIZE / RETRY E1000", 1, TEXT);
-    output_line("NET DHCP - DHCP CLIENT NOT IMPLEMENTED", 2, MUTED);
-    output_line("NET WIFI - NO WIFI DRIVER YET", 3, MUTED);
-}
-
-static void net_run(unsigned argc, char *argv[])
-{
-    const char *sub = argc > 1 ? argv[1] : "status";
-
-    if (text_equal(sub, "help") || text_equal(sub, "--help")) {
-        net_help();
-    } else if (text_equal(sub, "status") || text_equal(sub, "stat")) {
-        output_line("CARSONNET STATUS", 0, ACCENT);
-        output_line(e1000_is_ready() ? "E1000 CONTROLLER: READY" :
-                    "E1000 CONTROLLER: NOT READY", 1, TEXT);
-        output_line(e1000_is_ready() ?
-                    (e1000_link_up() ? "PHYSICAL LINK: UP" : "PHYSICAL LINK: DOWN") :
-                    "PHYSICAL LINK: UNAVAILABLE", 2, TEXT);
-        output_line("DHCP / IPV4 CONFIG: NOT IMPLEMENTED", 3, MUTED);
-        output_line("INTERNET ACCESS: NOT AVAILABLE YET", 4, MUTED);
-    } else if (text_equal(sub, "up") || text_equal(sub, "start")) {
-        if (e1000_is_ready()) {
-            output_line("E1000 ALREADY INITIALIZED", 0, ACCENT);
-            output_line(e1000_link_up() ? "PHYSICAL LINK: UP" :
-                        "PHYSICAL LINK: DOWN", 1, TEXT);
-            output_line("DHCP CLIENT IS NOT IMPLEMENTED", 2, MUTED);
-            output_line("NO IP ADDRESS HAS BEEN CONFIGURED", 3, MUTED);
-        } else if (!pci_find_e1000(&net_device)) {
-            output_line("NO SUPPORTED E1000 ADAPTER FOUND", 0, MUTED);
-            output_line("USE VIRTUALBOX INTEL PRO/1000 (82540EM)", 1, TEXT);
-            output_line("CHECK VM NETWORK ADAPTER SETTINGS", 2, TEXT);
-            output_line("THEN RUN: NET UP", 3, ACCENT);
-        } else {
-            if (e1000_init(&net_device)) {
-                output_line("E1000 INITIALIZED SUCCESSFULLY", 0, ACCENT);
-                output_line(e1000_link_up() ? "PHYSICAL LINK: UP" :
-                            "PHYSICAL LINK: DOWN", 1, TEXT);
-                output_line("DHCP CLIENT IS NOT IMPLEMENTED", 2, MUTED);
-                output_line("NO IP ADDRESS HAS BEEN CONFIGURED", 3, MUTED);
-            } else {
-                output_line("E1000 INITIALIZATION FAILED", 0, MUTED);
-                output_line("FAILURE STAGE:", 1, TEXT);
-                char stage_text[4] = {
-                    (char)('0' + (e1000_failure_stage() / 10u) % 10u),
-                    (char)('0' + e1000_failure_stage() % 10u), 0, 0
-                };
-                output_line(stage_text + (stage_text[0] == '0'), 2, TEXT);
-                output_line("CHECK SERIAL LOG FOR DRIVER DETAILS", 3, MUTED);
-            }
-        }
-    } else if (text_equal(sub, "dhcp")) {
-        output_line("DHCP CLIENT NOT IMPLEMENTED", 0, MUTED);
-        output_line("NO IP ADDRESS OR DEFAULT ROUTE IS SET", 1, TEXT);
-    } else if (text_equal(sub, "wifi")) {
-        output_line("WIFI SUPPORT NOT IMPLEMENTED", 0, MUTED);
-        output_line("CURRENT DRIVER TARGET: VIRTUALBOX E1000", 1, TEXT);
-    } else if (text_equal(sub, "ping")) {
-        output_line("PING NOT IMPLEMENTED: ICMP IS MISSING", 0, MUTED);
-    } else if (text_equal(sub, "dns")) {
-        output_line("DNS RESOLVER NOT IMPLEMENTED", 0, MUTED);
-        output_line("ONLY A DNS QUERY BUILDER EXISTS", 1, TEXT);
-    } else if (text_equal(sub, "ip") || text_equal(sub, "config")) {
-        output_line("IP CONFIGURATION NOT IMPLEMENTED", 0, MUTED);
-        output_line("DHCP / STATIC IPV4 SETUP IS NOT READY", 1, TEXT);
-    } else {
-        output_line("UNKNOWN NET COMMAND", 0, MUTED);
-        output_line("TYPE NET HELP", 1, TEXT);
     }
 }
 
@@ -967,7 +891,8 @@ static void run_command(void)
         output_line("BOOT: LIMINE", 2, TEXT);
         output_line("FRAMEBUFFER: ACTIVE", 3, TEXT);
     } else if (text_equal(root, "net")) {
-        net_run(argc, argv);
+        output_line("NETWORK SUPPORT DISABLED IN THIS OFFLINE BUILD", 0, MUTED);
+        output_line("NO NETWORK DRIVER OR PACKET STACK IS LOADED", 1, TEXT);
     } else if (text_equal(root, "fs")) {
         output_line("FILESYSTEM:", 0, ACCENT);
         output_line(fs_is_mounted() ? "FAT32: MOUNTED READ ONLY" : "FAT32: NOT MOUNTED", 1, TEXT);
@@ -976,9 +901,8 @@ static void run_command(void)
         carpkg_run(argc, argv);
     } else if (text_equal(root, "carsonbrowse") || text_equal(root, "firefox")) {
         output_line("CARSONBROWSE STATUS", 0, ACCENT);
-        output_line(e1000_is_ready() && e1000_link_up() ?
-                    "NETWORK LINK: UP" : "NETWORK DRIVER: NOT READY", 1, TEXT);
-        output_line("HTTP FETCH: WAITING FOR NETWORK STACK", 2, MUTED);
+        output_line("NETWORKING: DISABLED IN THIS OFFLINE BUILD", 1, MUTED);
+        output_line("HTTP FETCH: UNAVAILABLE OFFLINE", 2, MUTED);
         output_line("HTTPS/TLS: NOT IMPLEMENTED", 3, MUTED);
     } else if (text_equal(root, "test_panic")) {
         struct exception_frame test = {0};
@@ -1360,35 +1284,8 @@ void kernel_main(void)
         carson_init_report("ATA storage", 0);
         carson_init_report("FAT32 filesystem", 0);
     }
-    carson_init_stage("Discovering PCI devices and network adapters");
-    struct pci_device_info netdev;
-    if (pci_find_e1000(&netdev)) {
-        serial_write("PCI: Intel 82540EM detected at ");
-        serial_write_u64(netdev.bus); serial_write(":");
-        serial_write_u64(netdev.device); serial_write(".");
-        serial_write_u64(netdev.function);
-        serial_write("\nPCI: E1000 BAR0=");
-        serial_write_hex(netdev.bar0);
-        serial_write(" BAR1=");
-        serial_write_hex(netdev.bar1);
-        serial_write("\n");
-        carson_init_report("PCI device discovery", 1);
-        if (e1000_init(&netdev)) {
-            serial_write("E1000: driver initialized; RX/TX descriptor rings configured\n");
-            serial_write(e1000_link_up() ? "E1000: physical link is UP\n" :
-                                           "E1000: initialized; physical link is DOWN\n");
-            carson_init_report("E1000 networking", 1);
-        } else {
-            serial_write("E1000: initialization failed at stage ");
-            serial_write_u64((uint64_t)e1000_failure_stage());
-            serial_write("\n");
-            carson_init_report("E1000 networking", 0);
-        }
-    } else {
-        serial_write("PCI: Intel 82540EM not found\n");
-        carson_init_report("PCI device discovery", 1);
-        carson_init_report("E1000 networking", 0);
-    }
+    carson_init_stage("Skipping network subsystem (offline build)");
+    serial_write("Network subsystem: disabled; no PCI scan or network driver loaded\n");
     carson_init_stage("Loading display manager");
     carson_init_report("framebuffer display", fb != 0);
     if (fb) {
@@ -1414,7 +1311,6 @@ void kernel_main(void)
     }
     carson_init_finish();
     for (;;) {
-        e1000_poll();
         mouse_poll();
         keyboard_poll();
         __asm__ volatile ("pause");
