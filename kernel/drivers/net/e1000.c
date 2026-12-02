@@ -48,7 +48,7 @@ int e1000_init(const struct pci_device_info *d){
  uint64_t mmio=(uint64_t)(bar&~0xFu);if(!mmio||UINT64_MAX-memory_hhdm_offset()<mmio){failure_stage=4;return 0;}
  /* PCI memory decoding and bus mastering must be enabled before the
   * first MMIO access and before the device can issue DMA transactions. */
- if(!pci_enable_memory_bus_master(d)){failure_stage=5;return 0;}
+ if(!pci_enable_memory(d)){failure_stage=5;return 0;}
  regs=(volatile uint32_t *)memory_map_mmio(mmio, 0x6000u);
  if(!regs){failure_stage=6;return 0;}
  uint64_t rp=phys(rx_ring),tp=phys(tx_ring);if(rp==UINT64_MAX||tp==UINT64_MAX||(rp&15u)||(tp&15u)){failure_stage=7;return 0;}
@@ -61,6 +61,9 @@ int e1000_init(const struct pci_device_info *d){
  uint32_t ral=rd(RAL),rah=rd(RAH);if((rah&0x80000000u)==0&&ral==0&&rah==0){failure_stage=10;return 0;}
  wr(RDBAL,(uint32_t)rp);wr(RDBAH,(uint32_t)(rp>>32));wr(RDLEN,sizeof(rx_ring));wr(RDH,0);wr(RDT,RING_COUNT-1);
  wr(TDBAL,(uint32_t)tp);wr(TDBAH,(uint32_t)(tp>>32));wr(TDLEN,sizeof(tx_ring));wr(TDH,0);wr(TDT,0);
+ /* All DMA addresses and descriptor rings are now initialized. Only now
+  * allow the controller to bus-master into system memory. */
+ if(!pci_enable_bus_master(d)){failure_stage=11;return 0;}
  wr(TIPG,0x0060200Au);wr(TCTL,0x0004010Au);wr(RCTL,0x04008002u);ready=1;failure_stage=0;return 1;
 }
 void e1000_poll(void){ /* Upper layers pull completed frames with e1000_receive_frame(). */ }
