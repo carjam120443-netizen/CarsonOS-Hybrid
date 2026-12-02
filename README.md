@@ -25,7 +25,7 @@
 
 The initial target is **x86_64 PCs**, with development and testing focused on virtual machines before any physical-hardware experiments.
 
-> **Project status:** Experimental beta development. This branch is an **offline-only build**: network drivers, PCI network discovery, and packet-stack modules are excluded from the kernel and build. The desktop, shell, storage, filesystem, and CarsonBrowse offline placeholder remain. Live networking is intentionally deferred until the kernel is stable.
+> **Project status:** Experimental beta development. This branch is an **offline-only build**: network drivers, PCI network discovery, and packet-stack modules are excluded from the kernel and build. The desktop, shell, storage, filesystem, CarsonBrowse offline placeholder, and CarTask live kernel-component monitor remain. Live networking is intentionally deferred until the kernel is stable.
 
 ## Project goals
 
@@ -116,6 +116,7 @@ The kernel ELF can be built with `make` using an x86_64 GCC toolchain and NASM. 
 - [x] Add CarsonBrowse beta HTTP parser/request core (live transport pending)
 - [ ] Add basic drivers and a kernel debugging interface
 - [ ] Define the system-call ABI
+- [x] Add the CarTask live kernel-component monitor to CarsonShell (scheduler/process list still pending)
 - [ ] Start CarsonShell and basic userland utilities
 - [ ] Add filesystem and process support
 - [ ] Explore a graphical desktop
