@@ -35,9 +35,9 @@ and replaces only the local `packages/` directory after validation.
 The in-OS catalog reader currently reads `PACKAGES/INDEX.JSON` from a
 mounted FAT32 data volume. The package directory is included in the ISO, but
 the kernel still needs an ISO9660 reader or Limine module integration to read
-that embedded copy directly. The E1000 driver is not yet a TCP/TLS/HTTPS stack,
-so in-OS repository downloads are not enabled. Use the host-side `update`
-subcommand until the kernel networking and storage layers are complete.
+that embedded copy directly. This offline-only kernel build contains no network driver or packet stack,
+so in-OS repository downloads are not available. Use the host-side `update`
+subcommand until networking is deliberately reintroduced after kernel stability work.
 
 Package installation/removal remains disabled until persistent filesystem
 writes, package hash verification, and safe extraction are implemented.
