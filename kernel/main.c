@@ -896,7 +896,7 @@ static void run_command(void)
     char *argv[4] = {0};
     unsigned argc = split_arguments(command, argv, 4);
     const char *root = argc ? argv[0] : "";
-    unsigned lines = text_equal(root, "help") ? 8 :
+    unsigned lines = text_equal(root, "help") ? 9 :
                      text_equal(root, "about") ? 3 :
                      text_equal(root, "fetch") ? 4 :
                      text_equal(root, "net") ? 5 :
