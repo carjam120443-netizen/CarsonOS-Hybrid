@@ -25,10 +25,9 @@ jobs:
       - name: Validate package repository
         run: python3 tools/carpkg.py validate
 
-      - name: Run CarsonBrowse and CarsonNet host tests
+      - name: Run CarsonBrowse host tests
         run: |
           make carsonbrowse-check
-          make carsonnet-check
 
       - name: Build kernel ELF
         run: |

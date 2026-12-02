@@ -19,7 +19,7 @@ Primary repository: https://github.com/carjam120443-netizen/CarsonOS-Hybrid
 | COM1 serial logging | Confirmed working | Earlier log successfully printed kernel boot messages. |
 | Framebuffer request and drawing code | Implemented, not yet confirmed working | The last reported serial log said `Framebuffer: unavailable`. A later request-ID fix was pushed, but a successful framebuffer response has not yet been confirmed in the available development notes. |
 | CarsonOS boot splash | Implemented in source | Depends on successful framebuffer initialization; a black screen was previously reported. |
-| CarsonNet shell controls | Implemented in source, needs VM verification | `net status`, `net up`, and `net help` inspect/retry the VirtualBox E1000 controller. DHCP, IP configuration, DNS resolution, ping, and live internet transport are not implemented. |
+| Networking | Disabled in offline build | PCI network discovery, E1000, and packet-stack sources are excluded from the kernel build; no network hardware is initialized. |
 | CarsonShell prompt and command handling | Present in source, needs VM verification | Current source polls the PS/2 controller and implements `help`, `clear`, and `about`. Do not assume keyboard input works until tested. |
 | CarsonWM / desktop | Initial prototype implemented, not yet VM-tested | Basic desktop, Terminal and System Info windows, taskbar, and Tab-based focus switching are in `kernel/main.c`. No mouse or window dragging yet. |
 
@@ -197,3 +197,17 @@ Added CarsonShell network commands for the existing VirtualBox E1000 driver:
 - `net dhcp`, `net ip`, `net dns`, and `net ping`: currently return explicit not-implemented messages rather than pretending to configure networking.
 
 This is a command/control milestone only. It does not add DHCP lease handling, an IP address, routing, DNS resolution, ICMP, TCP, TLS, or Wi-Fi. Build and boot the new ISO in VirtualBox, configure the VM adapter as **Intel PRO/1000 MT Desktop (82540EM)** with **NAT** or **Bridged Adapter**, and run `net status`. If the controller is not ready, try `net up`. A reported physical link is not proof of internet access.
+
+
+## 2026-12-02 — Offline-only kernel build
+
+The active `offline-build-no-network` branch intentionally removes networking from the boot path while kernel stability is worked on:
+
+- Removed PCI network discovery and E1000 initialization from `kernel/main.c`.
+- Removed E1000 polling from the kernel idle loop.
+- Removed the PCI network driver, E1000 driver, packet-stack sources, and their headers from the source tree.
+- Removed the CarsonNet host-test target from the Makefile and CI workflow.
+- CarsonShell `net` and CarsonBrowse status now explicitly report that networking is disabled; neither can initialize a device.
+- The kernel build now contains only the core, memory, storage, filesystem, and init sources.
+
+This is an intentional temporary offline build. It does not add internet access, and networking should only be reintroduced after the offline kernel boots reliably.
