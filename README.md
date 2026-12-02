@@ -1,5 +1,25 @@
 # CarsonOS Hybrid
 
+<div align="center">
+
+```text
+   ┌──────────────────────────────┐
+   │  ██████╗  █████╗ ██████╗     │
+   │  ██╔══██╗██╔══██╗██╔══██╗    │
+   │  ██║  ██║███████║██████╔╝    │
+   │  ██║  ██║██╔══██║██╔══██╗    │
+   │  ██████╔╝██║  ██║██║  ██║    │
+   │  ╚═════╝ ╚═╝  ╚═╝╚═╝  ╚═╝    │
+   │          HYBRID              │
+   └──────────────────────────────┘
+```
+
+**CARSONOS HYBRID**  
+*An experimental operating system built from the ground up.*
+
+</div>
+
+
 **CarsonOS Hybrid** is an experimental operating-system project exploring a hybrid design: an original kernel with a Linux-inspired userland and familiar developer tooling.
 
 The initial target is **x86_64 PCs**, with development and testing focused on virtual machines before any physical-hardware experiments.
