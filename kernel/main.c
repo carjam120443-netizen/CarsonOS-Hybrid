@@ -336,6 +336,7 @@ static unsigned command_len;
 static int cartask_active;
 static unsigned cartask_base_row;
 static uint64_t cartask_loop_counter;
+static uint64_t cartask_refresh_count;
 static unsigned terminal_output_row;
 static uint64_t term_x, term_y, term_w, term_h;
 static uint64_t info_x, info_w;
@@ -420,7 +421,7 @@ static void draw_terminal_history(void)
     }
 }
 
-#define CARTASK_ROWS 11u
+#define CARTASK_ROWS 12u
 
 static void cartask_draw(void)
 {
@@ -437,7 +438,20 @@ static void cartask_draw(void)
     output_line(fs_is_mounted() ? "05  FAT32           MOUNTED" : "05  FAT32           NOT MOUNTED", 7, TEXT);
     output_line(ata_sector_count() ? "06  ATA STORAGE     DETECTED" : "06  ATA STORAGE     NOT DETECTED", 8, TEXT);
     output_line("07  SCHEDULER       NOT IMPLEMENTED", 9, MUTED);
-    output_line("KERNEL COMPONENTS ONLY - NOT USER PROCESSES", 10, MUTED);
+    char refresh_line[40] = "REFRESH COUNT: ";
+    char digits[21];
+    unsigned digit_count = 0;
+    uint64_t count = cartask_refresh_count;
+    do {
+        digits[digit_count++] = (char)('0' + count % 10);
+        count /= 10;
+    } while (count && digit_count < sizeof(digits));
+    unsigned pos = 15;
+    while (digit_count && pos + 1 < sizeof(refresh_line))
+        refresh_line[pos++] = digits[--digit_count];
+    refresh_line[pos] = '\0';
+    output_line(refresh_line, 10, ACCENT);
+    output_line("KERNEL COMPONENTS ONLY - NOT USER PROCESSES", 11, MUTED);
     terminal_output_row = saved_row;
 
     draw_terminal_history();
@@ -451,6 +465,7 @@ static void cartask_start(void)
     cartask_active = 1;
     cartask_base_row = terminal_output_row;
     cartask_loop_counter = 0;
+    cartask_refresh_count = 0;
     serial_write("CarTask: live kernel-component monitor opened\n");
     cartask_draw();
 }
@@ -1030,6 +1045,7 @@ static void keyboard_poll(void)
             flush_region(term_x + 12, term_y + 54, term_w - 24, term_h - 110);
             flush_region(term_x + 12, term_y + term_h - 43, term_w - 24, 30);
         } else if (sc == 0x13) {
+            ++cartask_refresh_count;
             cartask_draw();
         }
         return;
