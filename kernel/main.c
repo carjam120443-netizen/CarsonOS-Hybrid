@@ -595,6 +595,11 @@ void carson_exception_handler(struct exception_frame *f) {
     serial_write(exception_name(f->vector));
     serial_write("\nVector: "); serial_write_hex(f->vector);
     serial_write("\nError: "); serial_write_hex(f->error);
+    if (f->vector == 14) {
+        uint64_t fault_address;
+        __asm__ volatile ("mov %%cr2, %0" : "=r"(fault_address));
+        serial_write("\nCR2 (fault address): "); serial_write_hex(fault_address);
+    }
     serial_write("\nRIP: "); serial_write_hex(f->rip);
     serial_write("\nCS: "); serial_write_hex(f->cs);
     serial_write("\nRFLAGS: "); serial_write_hex(f->rflags);
