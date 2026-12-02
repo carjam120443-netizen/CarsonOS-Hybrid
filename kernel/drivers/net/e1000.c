@@ -46,8 +46,8 @@ int e1000_init(const struct pci_device_info *d){
  if(!memory_hhdm_offset()){failure_stage=2;return 0;}
  uint32_t bar=d->bar0;if((bar&1u)||(bar&6u)==4u){failure_stage=3;return 0;}
  uint64_t mmio=(uint64_t)(bar&~0xFu);if(!mmio||UINT64_MAX-memory_hhdm_offset()<mmio){failure_stage=4;return 0;}
- /* PCI memory decoding and bus mastering must be enabled before the
-  * first MMIO access and before the device can issue DMA transactions. */
+ /* Enable BAR decoding while explicitly keeping bus mastering disabled.
+  * DMA is enabled only after the descriptor rings are fully programmed. */
  if(!pci_enable_memory(d)){failure_stage=5;return 0;}
  regs=(volatile uint32_t *)memory_map_mmio(mmio, 0x6000u);
  if(!regs){failure_stage=6;return 0;}
