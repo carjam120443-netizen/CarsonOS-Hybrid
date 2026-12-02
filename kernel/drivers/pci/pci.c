@@ -87,7 +87,15 @@ static int pci_update_command(const struct pci_device_info *device,
 /* Enable BAR decoding first; do not permit device DMA until rings are valid. */
 int pci_enable_memory(const struct pci_device_info *device)
 {
-    return pci_update_command(device, 0x0002u);
+    if (!device) return 0;
+    uint16_t command = (uint16_t)pci_read32(
+        device->bus, device->device, device->function, 4);
+    /* Clear bus mastering until the driver has installed valid DMA rings. */
+    command = (uint16_t)((command | 0x0002u) & ~0x0004u);
+    pci_write32(device->bus, device->device, device->function, 4, command);
+    uint16_t verified = (uint16_t)pci_read32(
+        device->bus, device->device, device->function, 4);
+    return (verified & 0x0002u) != 0 && (verified & 0x0004u) == 0;
 }
 
 int pci_enable_bus_master(const struct pci_device_info *device)
