@@ -25,7 +25,7 @@
 
 The initial target is **x86_64 PCs**, with development and testing focused on virtual machines before any physical-hardware experiments.
 
-> **Project status:** Experimental beta development. The repository includes the CarsonWM desktop prototype, CarsonBrowse's text-first HTTP parser/request core, an E1000 driver prototype, and CarsonNet packet-building/parsing foundations. Live internet access, DHCP/IP configuration, HTTPS, Wi-Fi hardware support, and a complete browser UI are not implemented yet. CarsonShell includes initial `net status`, `net up`, and `net help` diagnostics for the VirtualBox E1000 adapter.
+> **Project status:** Experimental beta development. This branch is an **offline-only build**: network drivers, PCI network discovery, and packet-stack modules are excluded from the kernel and build. The desktop, shell, storage, filesystem, and CarsonBrowse offline placeholder remain. Live networking is intentionally deferred until the kernel is stable.
 
 ## Project goals
 
@@ -112,7 +112,7 @@ The kernel ELF can be built with `make` using an x86_64 GCC toolchain and NASM. 
 - [ ] Print kernel diagnostics and inspect boot information
 - [ ] Add GDT/IDT and interrupt handling
 - [ ] Implement physical and virtual memory management
-- [x] Add initial E1000 driver and CarsonNet packet foundations (hardware integration still pending)
+- [ ] Reintroduce networking only after the offline kernel is stable and boot-tested
 - [x] Add CarsonBrowse beta HTTP parser/request core (live transport pending)
 - [ ] Add basic drivers and a kernel debugging interface
 - [ ] Define the system-call ABI
