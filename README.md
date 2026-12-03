@@ -27,6 +27,15 @@ The initial target is **x86_64 PCs**, with development and testing focused on vi
 
 > **Project status:** Experimental beta development. This branch is an **offline-only build**: network drivers, PCI network discovery, and packet-stack modules are excluded from the kernel and build. The desktop, shell, storage, filesystem, CarsonBrowse offline placeholder, and CarTask live kernel-component monitor remain. Live networking is intentionally deferred until the kernel is stable.
 
+## CarsonShell storage commands
+
+- `fs` — show FAT32 mount status.
+- `mkdir NAME` — create a directory on the mounted FAT32 volume (8.3 names currently supported).
+- `format` — show the destructive-format warning and confirmation syntax.
+- `format confirm` — create one MBR FAT32 partition on the primary-master ATA disk and verify that CarsonOS can mount it.
+
+**Warning:** `format confirm` erases the primary-master ATA disk's existing partition table and filesystem metadata. It is intended for a dedicated test VDI. The current ATA driver only supports the primary-master device; it does not let you select another disk. The formatter creates FAT32 only and does not bulk-zero all data sectors.
+
 ## Project goals
 
 - Develop an original x86_64 kernel.
