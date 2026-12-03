@@ -380,3 +380,119 @@ int fs_make_dir(const char *path) {
     if (!writerel(entry_sector,sec)) { release_chain(cluster); return 0; }
     return 1;
 }
+
+
+/*
+ * Format the primary-master ATA disk as one MBR FAT32 partition.
+ * The shell must require an explicit "format confirm" before calling this.
+ * Only metadata and FAT sectors are initialized; user data sectors are not
+ * bulk-zeroed. Formatting is destructive and is not power-failure atomic.
+ */
+static void put16(uint8_t *p,uint16_t v){p[0]=(uint8_t)v;p[1]=(uint8_t)(v>>8);}
+static void put32(uint8_t *p,uint32_t v){p[0]=(uint8_t)v;p[1]=(uint8_t)(v>>8);p[2]=(uint8_t)(v>>16);p[3]=(uint8_t)(v>>24);}
+static int format_write(uint32_t lba,const uint8_t *b){
+    return lba<ata_sector_count() && lba<0x10000000u && ata_write_sector(lba,b);
+}
+int fs_format_fat32(void){
+    mounted=0;
+    msg="format not started";
+    if(!ata_is_ready()){msg="primary-master ATA disk not detected";return 0;}
+    uint32_t disk=ata_sector_count();
+    if(disk<=4096u){msg="disk too small for FAT32 formatter";return 0;}
+    if(disk>0x10000000u)disk=0x10000000u; /* ATA driver currently uses LBA28. */
+    const uint32_t start=2048u;
+    uint32_t total=disk-start;
+    uint8_t chosen_spc=0;
+    uint32_t chosen_fat=0,chosen_clusters=0;
+    static const uint8_t cluster_sizes[]={1,2,4,8,16,32,64,128};
+    for(unsigned k=0;k<sizeof(cluster_sizes);++k){
+        uint32_t sp=cluster_sizes[k],fat=1,cl=0;
+        for(unsigned pass=0;pass<16;++pass){
+            uint64_t data_start=32ull+2ull*fat;
+            if(data_start>=total)break;
+            cl=(uint32_t)(((uint64_t)total-data_start)/sp);
+            uint64_t need=((uint64_t)cl+2ull)*4ull;
+            uint32_t next=(uint32_t)((need+SS-1u)/SS);
+            if(next==fat)break;
+            fat=next;
+        }
+        uint64_t data_start=32ull+2ull*fat;
+        if(data_start>=total)continue;
+        cl=(uint32_t)(((uint64_t)total-data_start)/sp);
+        if(cl>=65525u && cl<=0x0FFFFFF5u && fat){
+            chosen_spc=(uint8_t)sp;chosen_fat=fat;chosen_clusters=cl;break;
+        }
+    }
+    if(!chosen_spc){msg="disk size is outside supported FAT32 range";return 0;}
+    uint32_t data_start=32u+2u*chosen_fat;
+    uint32_t volume_sectors=data_start+chosen_clusters*chosen_spc;
+    if(volume_sectors>total)volume_sectors=total;
+    if(!volume_sectors || start>disk-volume_sectors){msg="invalid FAT32 geometry";return 0;}
+
+    /* Build the FAT32 volume boot record. */
+    for(unsigned i=0;i<SS;++i)sec[i]=0;
+    sec[0]=0xEB;sec[1]=0x58;sec[2]=0x90;
+    const char oem[8]={'C','A','R','S','O','N','O','S'};
+    for(unsigned i=0;i<8;++i)sec[3+i]=(uint8_t)oem[i];
+    put16(sec+11,SS);sec[13]=chosen_spc;put16(sec+14,32);sec[16]=2;
+    sec[21]=0xF8;put16(sec+24,63);put16(sec+26,255);
+    put32(sec+28,start);put32(sec+32,volume_sectors);
+    put32(sec+36,chosen_fat);put16(sec+40,0);put16(sec+42,0);
+    put32(sec+44,2);put16(sec+48,1);put16(sec+50,6);
+    sec[64]=0x80;sec[66]=0x29;put32(sec+67,0x43415253u);
+    const char label[11]={'C','A','R','S','O','N','O','S',' ',' ',' '};
+    for(unsigned i=0;i<11;++i)sec[71+i]=(uint8_t)label[i];
+    const char fstype[8]={'F','A','T','3','2',' ',' ',' '};
+    for(unsigned i=0;i<8;++i)sec[82+i]=(uint8_t)fstype[i];
+    sec[510]=0x55;sec[511]=0xAA;
+    if(!format_write(start,sec)){msg="failed writing FAT32 boot sector";return 0;}
+
+    /* FAT32 FSInfo sector and its backup. */
+    for(unsigned i=0;i<SS;++i)sec[i]=0;
+    put32(sec,0x41615252u);put32(sec+484,0x61417272u);
+    put32(sec+488,chosen_clusters-1u);put32(sec+492,3u);
+    put32(sec+508,0xAA550000u);
+    if(!format_write(start+1u,sec) || !format_write(start+7u,sec)){
+        msg="failed writing FAT32 FSInfo";return 0;
+    }
+    if(!format_write(start+6u,(const uint8_t[SS]){
+        [0]=0xEB,[1]=0x58,[2]=0x90,[3]='C',[4]='A',[5]='R',[6]='S',[7]='O',[8]='N',[9]='O',[10]='S',
+        [11]=0x00,[12]=0x02,[13]=chosen_spc,[14]=0x20,[15]=0x00,[16]=0x02,
+        [21]=0xF8,[24]=0x3F,[25]=0x00,[26]=0xFF,[27]=0x00,
+        [28]=(uint8_t)start,[29]=(uint8_t)(start>>8),[30]=(uint8_t)(start>>16),[31]=(uint8_t)(start>>24),
+        [32]=(uint8_t)volume_sectors,[33]=(uint8_t)(volume_sectors>>8),[34]=(uint8_t)(volume_sectors>>16),[35]=(uint8_t)(volume_sectors>>24),
+        [36]=(uint8_t)chosen_fat,[37]=(uint8_t)(chosen_fat>>8),[38]=(uint8_t)(chosen_fat>>16),[39]=(uint8_t)(chosen_fat>>24),
+        [44]=2,[48]=1,[50]=6,[64]=0x80,[66]=0x29,[67]=0x53,[68]=0x52,[69]=0x41,[70]=0x43,
+        [71]='C',[72]='A',[73]='R',[74]='S',[75]='O',[76]='N',[77]='O',[78]='S',
+        [82]='F',[83]='A',[84]='T',[85]='3',[86]='2',[510]=0x55,[511]=0xAA
+    })){msg="failed writing backup boot sector";return 0;}
+
+    /* Initialize both FAT copies, reserving entries 0, 1, and root cluster 2. */
+    for(uint32_t f=0;f<2;++f){
+        for(uint32_t s=0;s<chosen_fat;++s){
+            for(unsigned i=0;i<SS;++i)sec[i]=0;
+            if(s==0){put32(sec,0x0FFFFFF8u);put32(sec+4,0xFFFFFFFFu);put32(sec+8,0x0FFFFFFFu);}
+            if(!format_write(start+32u+f*chosen_fat+s,sec)){
+                msg="failed initializing FAT tables";return 0;
+            }
+        }
+    }
+    /* Initialize the root directory cluster. */
+    uint32_t root_lba=start+data_start;
+    for(uint32_t s=0;s<chosen_spc;++s){
+        for(unsigned i=0;i<SS;++i)sec[i]=0;
+        if(!format_write(root_lba+s,sec)){msg="failed initializing root directory";return 0;}
+    }
+
+    /* Publish a single MBR type-0C FAT32 LBA partition after metadata exists. */
+    for(unsigned i=0;i<SS;++i)sec[i]=0;
+    sec[446+1]=0xFF;sec[446+2]=0xFF;sec[446+3]=0xFF;sec[446+4]=0x0C;
+    sec[446+5]=0xFF;sec[446+6]=0xFF;sec[446+7]=0xFF;
+    put32(sec+446+8,start);put32(sec+446+12,volume_sectors);
+    sec[510]=0x55;sec[511]=0xAA;
+    if(!format_write(0,sec)){msg="failed writing MBR partition table";return 0;}
+    msg="FAT32 format written; verifying mount";
+    if(!fs_init()){msg="format completed but FAT32 verification failed";return 0;}
+    msg="FAT32 formatted and mounted read-write";
+    return 1;
+}
