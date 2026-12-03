@@ -31,7 +31,8 @@ int fs_init(void){
  if(vol>ata_sector_count()||volsz>ata_sector_count()-vol){msg="FAT32 volume exceeds disk capacity";return 0;}
  mounted=1;msg="FAT32 mounted read-write";return 1;
 }
-static int fat_get(uint32_t c,uint32_t *value){if(!value||c<2||c>=clusters+2u)return 0;uint32_t off=c*4u,si=off/SS;if(si>=fatsz||!readrel(fatl+si,fb))return 0;*value=r32(fb+off%SS)&0x0FFFFFFFu;return 1;}\nstatic uint32_t nextc(uint32_t c){uint32_t value=0;return fat_get(c,&value)?value:0;}
+static int fat_get(uint32_t c,uint32_t *value){if(!value||c<2||c>=clusters+2u)return 0;uint32_t off=c*4u,si=off/SS;if(si>=fatsz||!readrel(fatl+si,fb))return 0;*value=r32(fb+off%SS)&0x0FFFFFFFu;return 1;}
+static uint32_t nextc(uint32_t c){uint32_t value=0;return fat_get(c,&value)?value:0;}
 static uint32_t clsec(uint32_t c){if(c<2||c>=clusters+2u)return 0xFFFFFFFFu;uint64_t x=(uint64_t)data+(uint64_t)(c-2u)*spc;return x>0xFFFFFFFFu?0xFFFFFFFFu:(uint32_t)x;}
 static int shortname(const char*s,uint8_t out[11]){
  for(unsigned i=0;i<11;++i)out[i]=' ';
