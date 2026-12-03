@@ -297,8 +297,7 @@ static void boot_log(const char *message)
     while (*message) {
         char c = *message++;
         if (c == '\r') continue;
-        if (c == '\n') {
-            if (boot_log_current_len) {
+        if (c == '\n') {            if (boot_log_current_len) {
                 boot_log_current[boot_log_current_len] = '\0';
                 if (boot_log_count < BOOT_LOG_LINES) {
                     for (unsigned i = 0; i < BOOT_LOG_WIDTH; ++i)
@@ -597,8 +596,7 @@ static void draw_desktop(void)
     }
     if (diagnose) serial_write("CarsonWM diagnostic: system info content completed\n");
 
-    if (diagnose) serial_write("CarsonWM diagnostic: taskbar drawing started\n");
-    rect(0, fb->height - 30, fb->width, 30, 0x101E30);
+    if (diagnose) serial_write("CarsonWM diagnostic: taskbar drawing started\n");    rect(0, fb->height - 30, fb->width, 30, 0x101E30);
     rect(0, fb->height - 30, fb->width, 2, ACCENT);
     text("CARSONOS", 12, fb->height - 20, ACCENT, 1);
     text("TAB: SWITCH WINDOW", 120, fb->height - 20, MUTED, 1);
@@ -897,8 +895,7 @@ static void carpkg_run(unsigned argc, char *argv[])
         } else {
             output_line("INDEX FILE MISSING OR UNREADABLE", 1, MUTED);
         }
-    } else {
-        output_line("UNKNOWN CARPKG SUBCOMMAND", 0, MUTED);
+    } else {        output_line("UNKNOWN CARPKG SUBCOMMAND", 0, MUTED);
         output_line("TYPE CARPKG HELP", 1, TEXT);
     }
 }
@@ -1035,17 +1032,28 @@ static void keyboard_poll(void)
     if (sc & 0x80) return;
 
     if (cartask_active) {
-        if (sc == 0x10) {
+        char task_key = key_character(sc);
+        if (task_key == 'q' || task_key == 'Q') {
             cartask_active = 0;
+
+            /* Discard the monitor rows and restore the shell's real history cursor. */
+            terminal_output_row = cartask_base_row;
+            terminal_history_count = cartask_base_row;
+            rect(term_x + 12, term_y + 54, term_w - 24, term_h - 110, PANEL);
+
             output_line("CARTASK CLOSED - BACK TO CARSONSHELL", 0, ACCENT);
             ++terminal_output_row;
-            serial_write("CarTask: monitor closed\n");
+            serial_write("CarTask: monitor closed; shell display restored\n");
+
             draw_terminal_history();
             draw_input(0);
             flush_region(term_x + 12, term_y + 54, term_w - 24, term_h - 110);
             flush_region(term_x + 12, term_y + term_h - 43, term_w - 24, 30);
-        } else if (sc == 0x13) {
+        } else if (task_key == 'r' || task_key == 'R') {
             ++cartask_refresh_count;
+            serial_write("CarTask: refresh key detected; count=");
+            serial_write_u64(cartask_refresh_count);
+            serial_write("\n");
             cartask_draw();
         }
         return;
@@ -1197,8 +1205,7 @@ static void handle_mouse_click(void)
                 window_visible[id] = 0;
                 window_minimized[id] = 0;
             }
-            focused_window = id;
-            return;
+            focused_window = id;            return;
         }
         if (mouse_x >= x && mouse_x < x + w &&
             mouse_y >= y && mouse_y < y + 27) {
