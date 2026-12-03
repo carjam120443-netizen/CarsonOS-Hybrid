@@ -251,6 +251,29 @@ static void text(const char *s, uint64_t x, uint64_t y,
     }
 }
 
+
+/* CarsonOS's own per-sector save animation, driven by the FAT32 progress hook. */
+static void carson_save_progress(uint32_t completed,uint32_t total)
+{
+    if(!fb||fb->width<220||fb->height<100)return;
+    const uint64_t w=320,h=92;
+    uint64_t x=(fb->width>w)?(fb->width-w)/2:8;
+    uint64_t y=(fb->height>h)?(fb->height-h)/2:8;
+    uint64_t inner=w-28;
+    rect(x,y,w,h,0x14263A);
+    rect(x,y,w,3,ACCENT);
+    text("CARSONOS SAVE",x+14,y+12,TEXT,2);
+    text("WRITING FILE DATA",x+14,y+34,MUTED,1);
+    rect(x+14,y+54,inner,8,0x08111F);
+    uint64_t fill=total?((inner*(uint64_t)completed)/(uint64_t)total):inner;
+    if(fill>inner)fill=inner;
+    if(fill)rect(x+14,y+54,fill,8,ACCENT);
+    uint32_t frame=total?(completed/512u)%4u:0;
+    for(uint32_t i=0;i<4;++i)
+        rect(x+14+i*12,y+72,8,4,i==frame?ACCENT:0x36516A);
+    flush_region(x,y,w,h);
+}
+
 #define BOOT_LOG_LINES 12u
 #define BOOT_LOG_WIDTH 96u
 static char boot_log_lines[BOOT_LOG_LINES][BOOT_LOG_WIDTH];
@@ -1342,6 +1365,7 @@ void kernel_main(void)
     serial_write("\nCarsonOS Hybrid\n");
     serial_write("Boot status: kernel entry reached\n");
     framebuffer_init();
+    fs_set_write_progress_hook(carson_save_progress);
     boot_screen_draw();
     carson_init_begin(boot_log);
     carson_init_stage("Loading CPU exception manager");
