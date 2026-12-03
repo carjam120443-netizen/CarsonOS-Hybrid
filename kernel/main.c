@@ -932,11 +932,12 @@ static void run_command(void)
     char *argv[4] = {0};
     unsigned argc = split_arguments(command, argv, 4);
     const char *root = argc ? argv[0] : "";
-    unsigned lines = text_equal(root, "help") ? 10 :
+    unsigned lines = text_equal(root, "help") ? 11 :
                      text_equal(root, "about") ? 3 :
                      text_equal(root, "fetch") ? 4 :
                      text_equal(root, "net") ? 5 :
                      text_equal(root, "fs") ? 3 :
+                     text_equal(root, "format") ? 3 :
                      text_equal(root, "carpkg") ? 5 :
                      text_equal(root, "cartask") ? CARTASK_ROWS :
                      text_equal(root, "carsonbrowse") || text_equal(root, "firefox") ? 4 :
@@ -964,6 +965,7 @@ static void run_command(void)
         output_line("CARSONBROWSE - BROWSER STATUS", 7, TEXT);
         output_line("CARTASK - LIVE TASK MANAGER", 8, TEXT);
         output_line("MKDIR PATH - CREATE DIRECTORY", 9, TEXT);
+        output_line("FORMAT [CONFIRM] - FORMAT ATA DISK", 10, TEXT);
     } else if (text_equal(root, "clear")) {
         rect(term_x + 12, term_y + 54, term_w - 24, term_h - 110, PANEL);
         terminal_output_row = 0;
@@ -984,6 +986,25 @@ static void run_command(void)
         if (argc < 2) output_line("USAGE: MKDIR PATH", 0, MUTED);
         else if (fs_make_dir(argv[1])) output_line("DIRECTORY CREATED", 0, ACCENT);
         else output_line("MKDIR FAILED - CHECK FAT32, PATH, OR 8.3 NAME", 0, MUTED);
+    } else if (text_equal(root, "format")) {
+        if (argc == 1) {
+            output_line("WARNING: PRIMARY-MASTER DISK WILL BE ERASED", 0, MUTED);
+            output_line("CREATES ONE MBR FAT32 PARTITION", 1, TEXT);
+            output_line("TYPE FORMAT CONFIRM TO CONTINUE", 2, ACCENT);
+        } else if (argc == 2 && text_equal(argv[1], "confirm")) {
+            output_line("FORMATTING PRIMARY-MASTER ATA DISK...", 0, ACCENT);
+            if (fs_format_fat32()) {
+                output_line("FORMAT COMPLETE - FAT32 MOUNTED", 1, ACCENT);
+                output_line("USE FS TO CHECK FILESYSTEM STATUS", 2, TEXT);
+            } else {
+                output_line("FORMAT FAILED - CHECK DISK / ATA STATUS", 1, MUTED);
+                output_line("CHECK FS STATUS AFTER REBOOT", 2, TEXT);
+            }
+        } else {
+            output_line("USAGE: FORMAT OR FORMAT CONFIRM", 0, MUTED);
+            output_line("CONFIRM ERASES THE PRIMARY-MASTER DISK", 1, TEXT);
+            output_line("NO OTHER DISK TARGETS ARE SUPPORTED", 2, TEXT);
+        }
     } else if (text_equal(root, "fs")) {
         output_line("FILESYSTEM:", 0, ACCENT);
         output_line(fs_is_mounted() ? "FAT32: MOUNTED READ-WRITE" : "FAT32: NOT MOUNTED", 1, TEXT);
