@@ -165,8 +165,7 @@ static int fat_set(uint32_t cluster,uint32_t value){
     if(cluster<2||cluster>=clusters+2u)return 0;
     uint32_t off=cluster*4u,si=off/SS,pos=off%SS;
     if(si>=fatsz)return 0;
-    for(uint32_t f=0;f<2;++f){
-        if(f>=2)break;
+    for(uint32_t f=0;f<fatcount;++f){
         uint32_t rel=fatl+f*fatsz+si;
         if(!readrel(rel,fb))return 0;
         fb[pos]=(uint8_t)value;
@@ -180,7 +179,8 @@ static int fat_set(uint32_t cluster,uint32_t value){
 static int find_free_cluster(uint32_t start,uint32_t *found){
     if(!found)return 0;
     for(uint32_t c=start;c<clusters+2u;++c){
-        uint32_t n=nextc(c);
+        uint32_t n=0;
+        if(!fat_get(c,&n))return 0;
         if(n==0){*found=c;return 1;}
     }
     return 0;
@@ -206,7 +206,7 @@ static int allocate_chain(uint32_t count,uint32_t *first){
         if(!head)head=c;
         if(tail&&!fat_set(tail,c)){release_chain(head);return 0;}
         tail=c;
-        scan=c+1u;
+
     }
     *first=head;
     return 1;
