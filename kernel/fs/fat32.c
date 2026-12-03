@@ -7,6 +7,8 @@
 static uint8_t sec[SS],fb[SS];
 static uint32_t vol,volsz,fatl,fatsz,data,root,clusters,spc,fatcount;
 static int mounted;
+typedef void (*fs_write_progress_fn)(uint32_t,uint32_t);
+static fs_write_progress_fn write_progress_hook;
 static const char *msg="not initialized";
 static uint16_t r16(const uint8_t*p){return(uint16_t)(p[0]|((uint16_t)p[1]<<8));}
 static uint32_t r32(const uint8_t*p){return(uint32_t)p[0]|((uint32_t)p[1]<<8)|((uint32_t)p[2]<<16)|((uint32_t)p[3]<<24);}
@@ -223,6 +225,7 @@ static int write_file_data(uint32_t first,const uint8_t *data_in,uint32_t size){
             for(uint32_t i=0;i<n;++i)sec[i]=data_in[pos+i];
             if(!writerel(base+s,sec))return 0;
             pos+=n;left-=n;
+            if(write_progress_hook)write_progress_hook(pos,size);
         }
         if(left){
             uint32_t nx=nextc(c);
@@ -275,6 +278,8 @@ static int find_free_entry(uint32_t dir,uint32_t *sector,uint16_t *offset){
  * A failed save can leave allocated-but-unreferenced clusters; it will not
  * deliberately free the old file's chain before the new entry is committed.
  */
+void fs_set_write_progress_hook(fs_write_progress_fn hook){write_progress_hook=hook;}
+
 int fs_write_file(const char *path,const uint8_t *input,uint32_t size){
     if(!mounted||!path||(!input&&size)||size>0xFFFFFFFFu-SS)return 0;
     while(*path=='/')++path;
