@@ -70,7 +70,7 @@ int fs_read_file(const char *path, uint8_t *out, uint32_t cap, uint32_t *size_ou
     }
 
     uint32_t dir = root;
-    struct ent e = {0, 0, 0};
+    struct ent e = {0};
 
     while (*path) {
         char component[256];
