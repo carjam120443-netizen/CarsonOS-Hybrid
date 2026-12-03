@@ -957,7 +957,7 @@ static void run_command(void)
         output_line("NO NETWORK DRIVER OR PACKET STACK IS LOADED", 1, TEXT);
     } else if (text_equal(root, "fs")) {
         output_line("FILESYSTEM:", 0, ACCENT);
-        output_line(fs_is_mounted() ? "FAT32: MOUNTED READ ONLY" : "FAT32: NOT MOUNTED", 1, TEXT);
+        output_line(fs_is_mounted() ? "FAT32: MOUNTED READ-WRITE" : "FAT32: NOT MOUNTED", 1, TEXT);
         output_line(fs_status(), 2, MUTED);
     } else if (text_equal(root, "carpkg")) {
         carpkg_run(argc, argv);
@@ -1362,7 +1362,7 @@ void kernel_main(void)
         serial_write_u64(ata_sector_count());
         serial_write("\n");
         if (fs_init()) {
-            serial_write("Filesystem: FAT32 mounted read-only\n");
+            serial_write("Filesystem: FAT32 mounted read-write\n");
             carson_init_report("FAT32 filesystem", 1);
         } else {
             serial_write("Filesystem: "); serial_write(fs_status()); serial_write("\n");
