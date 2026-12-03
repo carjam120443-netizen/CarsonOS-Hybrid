@@ -446,6 +446,7 @@ int fs_format_fat32(void){
     for(unsigned i=0;i<8;++i)sec[82+i]=(uint8_t)fstype[i];
     sec[510]=0x55;sec[511]=0xAA;
     if(!format_write(start,sec)){msg="failed writing FAT32 boot sector";return 0;}
+    for(unsigned i=0;i<SS;++i)fb[i]=sec[i];
 
     /* FAT32 FSInfo sector and its backup. */
     for(unsigned i=0;i<SS;++i)sec[i]=0;
@@ -455,17 +456,7 @@ int fs_format_fat32(void){
     if(!format_write(start+1u,sec) || !format_write(start+7u,sec)){
         msg="failed writing FAT32 FSInfo";return 0;
     }
-    if(!format_write(start+6u,(const uint8_t[SS]){
-        [0]=0xEB,[1]=0x58,[2]=0x90,[3]='C',[4]='A',[5]='R',[6]='S',[7]='O',[8]='N',[9]='O',[10]='S',
-        [11]=0x00,[12]=0x02,[13]=chosen_spc,[14]=0x20,[15]=0x00,[16]=0x02,
-        [21]=0xF8,[24]=0x3F,[25]=0x00,[26]=0xFF,[27]=0x00,
-        [28]=(uint8_t)start,[29]=(uint8_t)(start>>8),[30]=(uint8_t)(start>>16),[31]=(uint8_t)(start>>24),
-        [32]=(uint8_t)volume_sectors,[33]=(uint8_t)(volume_sectors>>8),[34]=(uint8_t)(volume_sectors>>16),[35]=(uint8_t)(volume_sectors>>24),
-        [36]=(uint8_t)chosen_fat,[37]=(uint8_t)(chosen_fat>>8),[38]=(uint8_t)(chosen_fat>>16),[39]=(uint8_t)(chosen_fat>>24),
-        [44]=2,[48]=1,[50]=6,[64]=0x80,[66]=0x29,[67]=0x53,[68]=0x52,[69]=0x41,[70]=0x43,
-        [71]='C',[72]='A',[73]='R',[74]='S',[75]='O',[76]='N',[77]='O',[78]='S',
-        [82]='F',[83]='A',[84]='T',[85]='3',[86]='2',[510]=0x55,[511]=0xAA
-    })){msg="failed writing backup boot sector";return 0;}
+    if(!format_write(start+6u,fb)){msg="failed writing backup boot sector";return 0;}
 
     /* Initialize both FAT copies, reserving entries 0, 1, and root cluster 2. */
     for(uint32_t f=0;f<2;++f){
