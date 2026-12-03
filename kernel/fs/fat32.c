@@ -5,7 +5,7 @@
 #define EOC 0x0FFFFFF8u
 #define BAD 0x0FFFFFF7u
 static uint8_t sec[SS],fb[SS];
-static uint32_t vol,volsz,fatl,fatsz,data,root,clusters,spc;
+static uint32_t vol,volsz,fatl,fatsz,data,root,clusters,spc,fatcount;
 static int mounted;
 static const char *msg="not initialized";
 static uint16_t r16(const uint8_t*p){return(uint16_t)(p[0]|((uint16_t)p[1]<<8));}
@@ -19,7 +19,7 @@ static int bpb(const uint8_t*b){
  uint32_t rt=r32(b+44);uint64_t first=(uint64_t)res+(uint64_t)nf*fs;
  if(first>=total||rt<2||rt>=0x0FFFFFF0u)return 0;
  uint32_t count=(uint32_t)((total-first)/b[13]);if(!count||count>0x0FFFFFF5u||rt>=count+2u)return 0;
- volsz=total;spc=b[13];fatsz=fs;fatl=res;data=(uint32_t)first;root=rt;clusters=count;return 1;
+ volsz=total;spc=b[13];fatsz=fs;fatl=res;fatcount=nf;data=(uint32_t)first;root=rt;clusters=count;return 1;
 }
 int fs_init(void){
  mounted=0;msg="primary-master ATA disk not detected";if(!ata_is_ready())return 0;
@@ -29,9 +29,9 @@ int fs_init(void){
  vol=part;if(!ata_read_sector(vol,sec)){msg="cannot read volume boot sector";return 0;}
  if(!bpb(sec)){if(!part||!ata_read_sector(0,sec)||!bpb(sec)){msg="no supported FAT32 volume found";return 0;}vol=0;}
  if(vol>ata_sector_count()||volsz>ata_sector_count()-vol){msg="FAT32 volume exceeds disk capacity";return 0;}
- mounted=1;msg="FAT32 mounted read-only";return 1;
+ mounted=1;msg="FAT32 mounted read-write";return 1;
 }
-static uint32_t nextc(uint32_t c){uint32_t off=c*4u,si=off/SS;if(si>=fatsz||!readrel(fatl+si,fb))return 0;return r32(fb+off%SS)&0x0FFFFFFFu;}
+static int fat_get(uint32_t c,uint32_t *value){if(!value||c<2||c>=clusters+2u)return 0;uint32_t off=c*4u,si=off/SS;if(si>=fatsz||!readrel(fatl+si,fb))return 0;*value=r32(fb+off%SS)&0x0FFFFFFFu;return 1;}\nstatic uint32_t nextc(uint32_t c){uint32_t value=0;return fat_get(c,&value)?value:0;}
 static uint32_t clsec(uint32_t c){if(c<2||c>=clusters+2u)return 0xFFFFFFFFu;uint64_t x=(uint64_t)data+(uint64_t)(c-2u)*spc;return x>0xFFFFFFFFu?0xFFFFFFFFu:(uint32_t)x;}
 static int shortname(const char*s,uint8_t out[11]){
  for(unsigned i=0;i<11;++i)out[i]=' ';
@@ -197,10 +197,10 @@ static int allocate_chain(uint32_t count,uint32_t *first){
     if(!first)return 0;
     *first=0;
     if(!count)return 1;
-    uint32_t head=0,tail=0,scan=2;
+    uint32_t head=0,tail=0;
     for(uint32_t i=0;i<count;++i){
         uint32_t c=0;
-        if(!find_free_cluster(scan,&c)){release_chain(head);return 0;}
+        if(!find_free_cluster(2,&c)){release_chain(head);return 0;}
         if(!fat_set(c,EOC)){release_chain(head);return 0;}
         if(!head)head=c;
         if(tail&&!fat_set(tail,c)){release_chain(head);return 0;}
@@ -244,7 +244,6 @@ static int resolve_dir(const char *path,uint32_t *out){
         }
         part[n]=0;path+=n;
         while(*path=='/')++path;
-        if(!*path)break;
         struct ent e={0};
         if(!lookup(dir,part,&e)||!(e.attr&0x10)||e.cluster<2)return 0;
         dir=e.cluster;
