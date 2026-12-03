@@ -1079,6 +1079,15 @@ static void keyboard_poll(void)
     if (sc == 0xB8) { alt_pressed = 0; draw_desktop(); return; }
     if (sc == 0x2A || sc == 0x36) { shift_pressed = 1; return; }
     if (sc == 0xAA || sc == 0xB6) { shift_pressed = 0; return; }
+    /* Accept Enter from translated Set-1 and native Set-2 keyboards.
+       Some VM keyboard paths expose Set-2's 0x5A instead of Set-1's 0x1C. */
+    if (sc == 0x1C || sc == 0x5A) {
+        if (!cartask_active && focused_window == 0 && window_visible[0] && !window_minimized[0]) {
+            serial_write("CarsonShell: Enter key detected\\n");
+            run_command();
+        }
+        return;
+    }
     if (sc & 0x80) return;
 
     if (cartask_active) {
@@ -1117,7 +1126,6 @@ static void keyboard_poll(void)
     }
     if (focused_window != 0 || !window_visible[0] || window_minimized[0]) return;
 
-    if (sc == 0x1C) { run_command(); return; }
     if (sc == 0x0E) {
         if (command_len) command[--command_len] = 0;
         draw_input(1);
