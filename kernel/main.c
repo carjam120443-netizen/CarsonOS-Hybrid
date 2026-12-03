@@ -596,7 +596,8 @@ static void draw_desktop(void)
     }
     if (diagnose) serial_write("CarsonWM diagnostic: system info content completed\n");
 
-    if (diagnose) serial_write("CarsonWM diagnostic: taskbar drawing started\n");    rect(0, fb->height - 30, fb->width, 30, 0x101E30);
+    if (diagnose) serial_write("CarsonWM diagnostic: taskbar drawing started\n");
+    rect(0, fb->height - 30, fb->width, 30, 0x101E30);
     rect(0, fb->height - 30, fb->width, 2, ACCENT);
     text("CARSONOS", 12, fb->height - 20, ACCENT, 1);
     text("TAB: SWITCH WINDOW", 120, fb->height - 20, MUTED, 1);
