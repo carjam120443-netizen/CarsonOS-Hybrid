@@ -331,3 +331,52 @@ int fs_write_file(const char *path,const uint8_t *input,uint32_t size){
     if(exists&&old.cluster>=2)release_chain(old.cluster);
     return 1;
 }
+
+
+/* Create a directory with initialized FAT32 "." and ".." entries. */
+int fs_make_dir(const char *path) {
+    if (!mounted || !path) return 0;
+    char clean[512]; unsigned length = 0;
+    while (*path == '/') ++path;
+    while (path[length]) { if (length >= sizeof(clean)-1) return 0; clean[length]=path[length]; ++length; }
+    while (length && clean[length-1]=='/') --length;
+    if (!length) return 0;
+    clean[length]=0;
+    char *last=clean;
+    for (unsigned i=0;i<length;++i) if (clean[i]=='/') last=clean+i+1;
+    if (!*last) return 0;
+    uint32_t dir=root;
+    if (last!=clean) {
+        char saved=last[-1]; last[-1]=0;
+        int ok=resolve_dir(clean,&dir); last[-1]=saved;
+        if (!ok) return 0;
+    }
+    uint8_t name[11]; if (!shortname(last,name)) return 0;
+    struct ent existing={0}; if (lookup(dir,last,&existing)) return 0;
+    uint32_t entry_sector=0; uint16_t entry_offset=0;
+    if (!find_free_entry(dir,&entry_sector,&entry_offset)) return 0;
+    uint32_t cluster=0;
+    if (!find_free_cluster(2,&cluster) || !fat_set(cluster,EOC)) return 0;
+    uint32_t first=clsec(cluster);
+    if (first==0xFFFFFFFFu) { release_chain(cluster); return 0; }
+    for (uint32_t s=0;s<spc;++s) {
+        for (unsigned i=0;i<SS;++i) sec[i]=0;
+        if (s==0) {
+            uint8_t *dot=sec; dot[0]='.'; dot[11]=0x10;
+            dot[20]=(uint8_t)(cluster>>16); dot[21]=(uint8_t)(cluster>>24);
+            dot[26]=(uint8_t)cluster; dot[27]=(uint8_t)(cluster>>8);
+            uint8_t *dd=sec+32; dd[0]='.'; dd[1]='.'; dd[11]=0x10;
+            dd[20]=(uint8_t)(dir>>16); dd[21]=(uint8_t)(dir>>24);
+            dd[26]=(uint8_t)dir; dd[27]=(uint8_t)(dir>>8);
+        }
+        if (!writerel(first+s,sec)) { release_chain(cluster); return 0; }
+    }
+    if (!readrel(entry_sector,sec)) { release_chain(cluster); return 0; }
+    uint8_t *e=sec+entry_offset;
+    for (unsigned i=0;i<32;++i) e[i]=0;
+    for (unsigned i=0;i<11;++i) e[i]=name[i];
+    e[11]=0x10; e[20]=(uint8_t)(cluster>>16); e[21]=(uint8_t)(cluster>>24);
+    e[26]=(uint8_t)cluster; e[27]=(uint8_t)(cluster>>8);
+    if (!writerel(entry_sector,sec)) { release_chain(cluster); return 0; }
+    return 1;
+}
