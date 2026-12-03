@@ -10,4 +10,5 @@ int fs_write_file(const char *path,const uint8_t *buffer,uint32_t size);
 int fs_make_dir(const char *path);
 uint32_t fs_volume_sectors(void);
 const char *fs_status(void);
+int fs_format_fat32(void);
 #endif
