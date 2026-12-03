@@ -16,7 +16,8 @@ static int p2(uint32_t x){return x&&!(x&(x-1));}
 static int readrel(uint32_t n,uint8_t*b){return n<volsz&&vol<=0xFFFFFFFFu-n&&ata_read_sector(vol+n,b);}
 static int bpb(const uint8_t*b){
  if(b[510]!=0x55||b[511]!=0xAA||r16(b+11)!=SS||!p2(b[13])||b[13]>128||r16(b+17)!=0||r16(b+22)!=0)return 0;
- uint32_t res=r16(b+14),nf=b[16],fs=r32(b+36),total=r32(b+32);if(!total)total=r16(b+19);\n if(r16(b+40)&0x0080u)return 0; /* Refuse disabled FAT mirroring: writes update every FAT copy. */
+ uint32_t res=r16(b+14),nf=b[16],fs=r32(b+36),total=r32(b+32);if(!total)total=r16(b+19);
+ if(r16(b+40)&0x0080u)return 0; /* Refuse disabled FAT mirroring: writes update every FAT copy. */
  if(!res||!nf||nf>2||!fs||!total||r16(b+42))return 0;
  uint32_t rt=r32(b+44);uint64_t first=(uint64_t)res+(uint64_t)nf*fs;
  if(first>=total||rt<2||rt>=0x0FFFFFF0u)return 0;
