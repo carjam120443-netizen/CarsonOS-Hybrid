@@ -41,14 +41,14 @@ static int shortname(const char*s,uint8_t out[11]){
 }
 static uint8_t lfn_sum(const uint8_t*n){uint8_t s=0;for(unsigned i=0;i<11;++i)s=(uint8_t)(((s&1u)?0x80u:0u)+(s>>1)+n[i]);return s;}
 static int eqname(const char*a,const char*b){while(*a&&*b){char x=*a++,y=*b++;if(x>='a'&&x<='z')x=(char)(x-32);if(y>='a'&&y<='z')y=(char)(y-32);if(x!=y)return 0;}return *a==0&&*b==0;}
-struct ent{uint32_t cluster,size;uint8_t attr;};
+struct ent{uint32_t cluster,size;uint8_t attr;uint32_t entry_sector;uint16_t entry_offset;};
 static int lookup(uint32_t dir,const char*wanted,struct ent*out){
  uint8_t sn[11];int has_short=shortname(wanted,sn);uint32_t c=dir;
  for(uint32_t chain=0;chain<clusters;++chain){uint32_t first=clsec(c);if(first==0xFFFFFFFFu)return 0;char lfn[256]={0};uint8_t sum=0;int active=0;
   for(uint32_t s=0;s<spc;++s){if(!readrel(first+s,sec))return 0;for(unsigned o=0;o<SS;o+=32){const uint8_t*e=sec+o;if(!e[0])return 0;if(e[0]==0xE5){active=0;continue;}
     if(e[11]==0x0F){unsigned seq=e[0]&0x1Fu;if(!seq||seq>20){active=0;continue;}if(e[0]&0x40u){for(unsigned z=0;z<sizeof(lfn);++z)lfn[z]=0;sum=e[13];active=1;}if(!active||e[13]!=sum)continue;static const uint8_t pos[13]={1,3,5,7,9,14,16,18,20,22,24,28,30};for(unsigned k=0;k<13;++k){uint16_t ch=r16(e+pos[k]);unsigned at=(seq-1u)*13u+k;if(at<255){if(ch==0||ch==0xFFFF)lfn[at]=0;else lfn[at]=(char)(ch<128?ch:'?');}}continue;}
     int match=0;if(has_short){unsigned k=0;while(k<11&&e[k]==sn[k])++k;if(k==11)match=1;}if(active&&sum==lfn_sum(e)&&eqname(wanted,lfn))match=1;active=0;
-    if(match){out->cluster=((uint32_t)r16(e+20)<<16)|r16(e+26);out->size=r32(e+28);out->attr=e[11];return 1;}
+    if(match){out->cluster=((uint32_t)r16(e+20)<<16)|r16(e+26);out->size=r32(e+28);out->attr=e[11];out->entry_sector=first+s;out->entry_offset=(uint16_t)o;return 1;}
    }}
   uint32_t n=nextc(c);if(n>=EOC||n==BAD||n<2)return 0;c=n;
  }return 0;
@@ -151,3 +151,177 @@ int fs_read_file(const char *path, uint8_t *out, uint32_t cap, uint32_t *size_ou
 int fs_is_mounted(void){return mounted;}
 uint32_t fs_volume_sectors(void){return mounted?volsz:0;}
 const char*fs_status(void){return msg;}
+
+
+/* All filesystem writes go through this checked, volume-relative path. */
+static int writerel(uint32_t n,const uint8_t *b){
+    if(!mounted||!b||n>=volsz||vol>0xFFFFFFFFu-n)return 0;
+    uint32_t lba=vol+n;
+    if(lba>=ata_sector_count())return 0;
+    return ata_write_sector(lba,b);
+}
+static int fat_set(uint32_t cluster,uint32_t value){
+    if(cluster<2||cluster>=clusters+2u)return 0;
+    uint32_t off=cluster*4u,si=off/SS,pos=off%SS;
+    if(si>=fatsz)return 0;
+    for(uint32_t f=0;f<2;++f){
+        if(f>=2)break;
+        uint32_t rel=fatl+f*fatsz+si;
+        if(!readrel(rel,fb))return 0;
+        fb[pos]=(uint8_t)value;
+        fb[pos+1]=(uint8_t)(value>>8);
+        fb[pos+2]=(uint8_t)(value>>16);
+        fb[pos+3]=(uint8_t)((fb[pos+3]&0xF0u)|((value>>24)&0x0Fu));
+        if(!writerel(rel,fb))return 0;
+    }
+    return 1;
+}
+static int find_free_cluster(uint32_t start,uint32_t *found){
+    if(!found)return 0;
+    for(uint32_t c=start;c<clusters+2u;++c){
+        uint32_t n=nextc(c);
+        if(n==0){*found=c;return 1;}
+    }
+    return 0;
+}
+static void release_chain(uint32_t first){
+    uint32_t c=first;
+    for(uint32_t i=0;i<clusters&&c>=2&&c<clusters+2u;++i){
+        uint32_t n=nextc(c);
+        if(!fat_set(c,0))return;
+        if(n>=EOC||n==BAD||n<2)return;
+        c=n;
+    }
+}
+static int allocate_chain(uint32_t count,uint32_t *first){
+    if(!first)return 0;
+    *first=0;
+    if(!count)return 1;
+    uint32_t head=0,tail=0,scan=2;
+    for(uint32_t i=0;i<count;++i){
+        uint32_t c=0;
+        if(!find_free_cluster(scan,&c)){release_chain(head);return 0;}
+        if(!fat_set(c,EOC)){release_chain(head);return 0;}
+        if(!head)head=c;
+        if(tail&&!fat_set(tail,c)){release_chain(head);return 0;}
+        tail=c;
+        scan=c+1u;
+    }
+    *first=head;
+    return 1;
+}
+static int write_file_data(uint32_t first,const uint8_t *data_in,uint32_t size){
+    uint32_t left=size,c=first,pos=0;
+    uint32_t cluster_bytes=spc*SS;
+    for(uint32_t chain=0;left&&chain<clusters;++chain){
+        uint32_t base=clsec(c);
+        if(base==0xFFFFFFFFu)return 0;
+        for(uint32_t s=0;s<spc&&left;++s){
+            for(uint32_t i=0;i<SS;++i)sec[i]=0;
+            uint32_t n=left<SS?left:SS;
+            for(uint32_t i=0;i<n;++i)sec[i]=data_in[pos+i];
+            if(!writerel(base+s,sec))return 0;
+            pos+=n;left-=n;
+        }
+        if(left){
+            uint32_t nx=nextc(c);
+            if(nx>=EOC||nx==BAD||nx<2)return 0;
+            c=nx;
+        }
+        (void)cluster_bytes;
+    }
+    return left==0;
+}
+static int resolve_dir(const char *path,uint32_t *out){
+    if(!out)return 0;
+    uint32_t dir=root;
+    while(*path=='/')++path;
+    while(*path){
+        char part[256];unsigned n=0;
+        while(path[n]&&path[n]!='/'){
+            if(n>=255)return 0;
+            part[n]=path[n];++n;
+        }
+        part[n]=0;path+=n;
+        while(*path=='/')++path;
+        if(!*path)break;
+        struct ent e={0};
+        if(!lookup(dir,part,&e)||!(e.attr&0x10)||e.cluster<2)return 0;
+        dir=e.cluster;
+    }
+    *out=dir;return 1;
+}
+static int find_free_entry(uint32_t dir,uint32_t *sector,uint16_t *offset){
+    uint32_t c=dir;
+    for(uint32_t chain=0;chain<clusters;++chain){
+        uint32_t base=clsec(c);if(base==0xFFFFFFFFu)return 0;
+        for(uint32_t s=0;s<spc;++s){
+            if(!readrel(base+s,sec))return 0;
+            for(unsigned o=0;o<SS;o+=32){
+                if(sec[o]==0x00||sec[o]==0xE5){*sector=base+s;*offset=(uint16_t)o;return 1;}
+            }
+        }
+        uint32_t nx=nextc(c);
+        if(nx>=EOC||nx==BAD||nx<2)return 0;
+        c=nx;
+    }
+    return 0;
+}
+
+/*
+ * Save/create a file using an 8.3 destination name. New data is written to a
+ * newly allocated chain before the directory entry is switched to it. The
+ * previous chain is reclaimed only after the directory update succeeds.
+ * A failed save can leave allocated-but-unreferenced clusters; it will not
+ * deliberately free the old file's chain before the new entry is committed.
+ */
+int fs_write_file(const char *path,const uint8_t *input,uint32_t size){
+    if(!mounted||!path||(!input&&size)||size>0xFFFFFFFFu-SS)return 0;
+    while(*path=='/')++path;
+    if(!*path)return 0;
+    const char *last=path;
+    for(const char *p=path;*p;++p)if(*p=='/')last=p+1;
+    if(!*last)return 0;
+    char parent[512];uint32_t plen=(uint32_t)(last-path);
+    if(plen>=sizeof(parent))return 0;
+    for(uint32_t i=0;i<plen;++i)parent[i]=path[i];
+    parent[plen]=0;
+    uint32_t dir=root;
+    if(plen&&!resolve_dir(parent,&dir))return 0;
+    uint8_t name[11];if(!shortname(last,name))return 0;
+
+    struct ent old={0};
+    int exists=lookup(dir,last,&old);
+    uint32_t entry_sector=0;uint16_t entry_offset=0;
+    if(exists){
+        if((old.attr&0x10)||(old.attr&0x01))return 0;
+        entry_sector=old.entry_sector;entry_offset=old.entry_offset;
+    }else if(!find_free_entry(dir,&entry_sector,&entry_offset))return 0;
+
+    uint32_t cluster_bytes=spc*SS;
+    if(!cluster_bytes)return 0;
+    uint32_t needed=size?((size-1u)/cluster_bytes)+1u:0;
+    if(needed>clusters)return 0;
+    uint32_t new_first=0;
+    if(!allocate_chain(needed,&new_first))return 0;
+    if(size&&!write_file_data(new_first,input,size)){
+        release_chain(new_first);return 0;
+    }
+
+    if(!readrel(entry_sector,sec)){release_chain(new_first);return 0;}
+    uint8_t *e=sec+entry_offset;
+    if(exists&&e[0]==0xE5){release_chain(new_first);return 0;}
+    if(!exists){
+        for(unsigned i=0;i<32;++i)e[i]=0;
+        for(unsigned i=0;i<11;++i)e[i]=name[i];
+        e[11]=0x20;
+    }
+    e[20]=(uint8_t)(new_first>>16);e[21]=(uint8_t)(new_first>>24);
+    e[26]=(uint8_t)new_first;e[27]=(uint8_t)(new_first>>8);
+    e[28]=(uint8_t)size;e[29]=(uint8_t)(size>>8);
+    e[30]=(uint8_t)(size>>16);e[31]=(uint8_t)(size>>24);
+    if(!writerel(entry_sector,sec)){release_chain(new_first);return 0;}
+
+    if(exists&&old.cluster>=2)release_chain(old.cluster);
+    return 1;
+}
