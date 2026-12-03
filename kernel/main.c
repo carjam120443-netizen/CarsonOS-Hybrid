@@ -962,7 +962,8 @@ static void run_command(void)
         output_line("NET [STATUS|UP|DHCP|WIFI|HELP]", 5, TEXT);
         output_line("CARPKG - PACKAGE MANAGER", 6, TEXT);
         output_line("CARSONBROWSE - BROWSER STATUS", 7, TEXT);
-        output_line("CARTASK - LIVE TASK MANAGER", 8, TEXT);\n        output_line("MKDIR PATH - CREATE DIRECTORY", 9, TEXT);
+        output_line("CARTASK - LIVE TASK MANAGER", 8, TEXT);
+        output_line("MKDIR PATH - CREATE DIRECTORY", 9, TEXT);
     } else if (text_equal(root, "clear")) {
         rect(term_x + 12, term_y + 54, term_w - 24, term_h - 110, PANEL);
         terminal_output_row = 0;
