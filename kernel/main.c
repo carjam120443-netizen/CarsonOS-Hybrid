@@ -932,7 +932,7 @@ static void run_command(void)
     char *argv[4] = {0};
     unsigned argc = split_arguments(command, argv, 4);
     const char *root = argc ? argv[0] : "";
-    unsigned lines = text_equal(root, "help") ? 9 :
+    unsigned lines = text_equal(root, "help") ? 10 :
                      text_equal(root, "about") ? 3 :
                      text_equal(root, "fetch") ? 4 :
                      text_equal(root, "net") ? 5 :
@@ -962,7 +962,7 @@ static void run_command(void)
         output_line("NET [STATUS|UP|DHCP|WIFI|HELP]", 5, TEXT);
         output_line("CARPKG - PACKAGE MANAGER", 6, TEXT);
         output_line("CARSONBROWSE - BROWSER STATUS", 7, TEXT);
-        output_line("CARTASK - LIVE TASK MANAGER", 8, TEXT);
+        output_line("CARTASK - LIVE TASK MANAGER", 8, TEXT);\n        output_line("MKDIR PATH - CREATE DIRECTORY", 9, TEXT);
     } else if (text_equal(root, "clear")) {
         rect(term_x + 12, term_y + 54, term_w - 24, term_h - 110, PANEL);
         terminal_output_row = 0;
@@ -979,6 +979,10 @@ static void run_command(void)
     } else if (text_equal(root, "net")) {
         output_line("NETWORK SUPPORT DISABLED IN THIS OFFLINE BUILD", 0, MUTED);
         output_line("NO NETWORK DRIVER OR PACKET STACK IS LOADED", 1, TEXT);
+    } else if (text_equal(root, "mkdir")) {
+        if (argc < 2) output_line("USAGE: MKDIR PATH", 0, MUTED);
+        else if (fs_make_dir(argv[1])) output_line("DIRECTORY CREATED", 0, ACCENT);
+        else output_line("MKDIR FAILED - CHECK FAT32, PATH, OR 8.3 NAME", 0, MUTED);
     } else if (text_equal(root, "fs")) {
         output_line("FILESYSTEM:", 0, ACCENT);
         output_line(fs_is_mounted() ? "FAT32: MOUNTED READ-WRITE" : "FAT32: NOT MOUNTED", 1, TEXT);
