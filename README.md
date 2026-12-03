@@ -25,7 +25,16 @@
 
 The initial target is **x86_64 PCs**, with development and testing focused on virtual machines before any physical-hardware experiments.
 
-> **Project status:** Experimental beta development. This branch is an **offline-only build**: network drivers, PCI network discovery, and packet-stack modules are excluded from the kernel and build. The desktop, shell, storage, filesystem, and CarsonBrowse offline placeholder remain. Live networking is intentionally deferred until the kernel is stable.
+> **Project status:** Experimental beta development. This branch is an **offline-only build**: network drivers, PCI network discovery, and packet-stack modules are excluded from the kernel and build. The desktop, shell, storage, filesystem, CarsonBrowse offline placeholder, and CarTask live kernel-component monitor remain. Live networking is intentionally deferred until the kernel is stable.
+
+## CarsonShell storage commands
+
+- `fs` — show FAT32 mount status.
+- `mkdir NAME` — create a directory on the mounted FAT32 volume (8.3 names currently supported).
+- `format` — show the destructive-format warning and confirmation syntax.
+- `format confirm` — create one MBR FAT32 partition on the primary-master ATA disk and verify that CarsonOS can mount it.
+
+**Warning:** `format confirm` erases the primary-master ATA disk's existing partition table and filesystem metadata. It is intended for a dedicated test VDI. The current ATA driver only supports the primary-master device; it does not let you select another disk. The formatter creates FAT32 only and does not bulk-zero all data sectors.
 
 ## Project goals
 
@@ -116,6 +125,7 @@ The kernel ELF can be built with `make` using an x86_64 GCC toolchain and NASM. 
 - [x] Add CarsonBrowse beta HTTP parser/request core (live transport pending)
 - [ ] Add basic drivers and a kernel debugging interface
 - [ ] Define the system-call ABI
+- [x] Add the CarTask live kernel-component monitor to CarsonShell (scheduler/process list still pending)
 - [ ] Start CarsonShell and basic userland utilities
 - [ ] Add filesystem and process support
 - [ ] Explore a graphical desktop

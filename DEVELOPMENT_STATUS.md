@@ -211,3 +211,15 @@ The active `offline-build-no-network` branch intentionally removes networking fr
 - The kernel build now contains only the core, memory, storage, filesystem, and init sources.
 
 This is an intentional temporary offline build. It does not add internet access, and networking should only be reintroduced after the offline kernel boots reliably.
+
+
+## 2026-12-02 — CarTask offline live task monitor
+
+Added the `cartask` CarsonShell command on the offline build branch:
+
+- Displays the current kernel, CarsonWM, CarsonShell, keyboard, mouse, FAT32, and ATA storage component states.
+- Refreshes periodically from the existing kernel polling loop; `R` requests an immediate refresh and `Q` exits to CarsonShell.
+- Explicitly identifies the entries as kernel components, not independent user processes.
+- Reports that the scheduler is not implemented. A real PID/process list and CPU utilization require scheduler, timer, and process accounting work that the kernel does not yet have.
+
+This is an in-kernel diagnostic task monitor, not yet a separate user-space application or a full OS process manager. Build success and VM behavior still need verification.

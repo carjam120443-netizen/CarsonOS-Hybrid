@@ -251,6 +251,29 @@ static void text(const char *s, uint64_t x, uint64_t y,
     }
 }
 
+
+/* CarsonOS's own per-sector save animation, driven by the FAT32 progress hook. */
+static void carson_save_progress(uint32_t completed,uint32_t total)
+{
+    if(!fb||fb->width<220||fb->height<100)return;
+    const uint64_t w=320,h=92;
+    uint64_t x=(fb->width>w)?(fb->width-w)/2:8;
+    uint64_t y=(fb->height>h)?(fb->height-h)/2:8;
+    uint64_t inner=w-28;
+    rect(x,y,w,h,0x14263A);
+    rect(x,y,w,3,ACCENT);
+    text("CARSONOS SAVE",x+14,y+12,TEXT,2);
+    text("WRITING FILE DATA",x+14,y+34,MUTED,1);
+    rect(x+14,y+54,inner,8,0x08111F);
+    uint64_t fill=total?((inner*(uint64_t)completed)/(uint64_t)total):inner;
+    if(fill>inner)fill=inner;
+    if(fill)rect(x+14,y+54,fill,8,ACCENT);
+    uint32_t frame=total?(completed/512u)%4u:0;
+    for(uint32_t i=0;i<4;++i)
+        rect(x+14+i*12,y+72,8,4,i==frame?ACCENT:0x36516A);
+    flush_region(x,y,w,h);
+}
+
 #define BOOT_LOG_LINES 12u
 #define BOOT_LOG_WIDTH 96u
 static char boot_log_lines[BOOT_LOG_LINES][BOOT_LOG_WIDTH];
@@ -297,8 +320,7 @@ static void boot_log(const char *message)
     while (*message) {
         char c = *message++;
         if (c == '\r') continue;
-        if (c == '\n') {
-            if (boot_log_current_len) {
+        if (c == '\n') {            if (boot_log_current_len) {
                 boot_log_current[boot_log_current_len] = '\0';
                 if (boot_log_count < BOOT_LOG_LINES) {
                     for (unsigned i = 0; i < BOOT_LOG_WIDTH; ++i)
@@ -333,6 +355,10 @@ static uint32_t terminal_history_color[TERMINAL_HISTORY_LINES];
 static unsigned terminal_history_count;
 static int catalog_from_disk;
 static unsigned command_len;
+static int cartask_active;
+static unsigned cartask_base_row;
+static uint64_t cartask_loop_counter;
+static uint64_t cartask_refresh_count;
 static unsigned terminal_output_row;
 static uint64_t term_x, term_y, term_w, term_h;
 static uint64_t info_x, info_w;
@@ -414,6 +440,65 @@ static void draw_terminal_history(void)
         unsigned row = index - first;
         text(terminal_history[slot], term_x + 20,
              term_y + 66 + row * 26, terminal_history_color[slot], 2);
+    }
+}
+
+#define CARTASK_ROWS 12u
+
+static void cartask_draw(void)
+{
+    unsigned saved_row = terminal_output_row;
+    terminal_output_row = cartask_base_row;
+
+    output_line("CARTASK - LIVE TASK MANAGER", 0, ACCENT);
+    output_line("ID  COMPONENT       STATE", 1, MUTED);
+    output_line("00  KERNEL          RUNNING", 2, TEXT);
+    output_line(fb ? "01  CARSONWM        RUNNING" : "01  CARSONWM        NO FRAMEBUFFER", 3, TEXT);
+    output_line("02  CARSONSHELL     RUNNING", 4, TEXT);
+    output_line(keyboard_ready ? "03  KEYBOARD        POLLING" : "03  KEYBOARD        UNAVAILABLE", 5, TEXT);
+    output_line(mouse_ready ? "04  MOUSE           POLLING" : "04  MOUSE           UNAVAILABLE", 6, TEXT);
+    output_line(fs_is_mounted() ? "05  FAT32           MOUNTED" : "05  FAT32           NOT MOUNTED", 7, TEXT);
+    output_line(ata_sector_count() ? "06  ATA STORAGE     DETECTED" : "06  ATA STORAGE     NOT DETECTED", 8, TEXT);
+    output_line("07  SCHEDULER       NOT IMPLEMENTED", 9, MUTED);
+    char refresh_line[40] = "REFRESH COUNT: ";
+    char digits[21];
+    unsigned digit_count = 0;
+    uint64_t count = cartask_refresh_count;
+    do {
+        digits[digit_count++] = (char)('0' + count % 10);
+        count /= 10;
+    } while (count && digit_count < sizeof(digits));
+    unsigned pos = 15;
+    while (digit_count && pos + 1 < sizeof(refresh_line))
+        refresh_line[pos++] = digits[--digit_count];
+    refresh_line[pos] = '\0';
+    output_line(refresh_line, 10, ACCENT);
+    output_line("KERNEL COMPONENTS ONLY - NOT USER PROCESSES", 11, MUTED);
+    terminal_output_row = saved_row;
+
+    draw_terminal_history();
+    draw_input(0);
+    flush_region(term_x + 12, term_y + 54, term_w - 24, term_h - 110);
+    flush_region(term_x + 12, term_y + term_h - 43, term_w - 24, 30);
+}
+
+static void cartask_start(void)
+{
+    cartask_active = 1;
+    cartask_base_row = terminal_output_row;
+    cartask_loop_counter = 0;
+    cartask_refresh_count = 0;
+    serial_write("CarTask: live kernel-component monitor opened\n");
+    cartask_draw();
+}
+
+static void cartask_poll(void)
+{
+    if (!cartask_active) return;
+    ++cartask_loop_counter;
+    if (cartask_loop_counter >= 5000000u) {
+        cartask_loop_counter = 0;
+        cartask_draw();
     }
 }
 
@@ -834,8 +919,7 @@ static void carpkg_run(unsigned argc, char *argv[])
         } else {
             output_line("INDEX FILE MISSING OR UNREADABLE", 1, MUTED);
         }
-    } else {
-        output_line("UNKNOWN CARPKG SUBCOMMAND", 0, MUTED);
+    } else {        output_line("UNKNOWN CARPKG SUBCOMMAND", 0, MUTED);
         output_line("TYPE CARPKG HELP", 1, TEXT);
     }
 }
@@ -848,12 +932,14 @@ static void run_command(void)
     char *argv[4] = {0};
     unsigned argc = split_arguments(command, argv, 4);
     const char *root = argc ? argv[0] : "";
-    unsigned lines = text_equal(root, "help") ? 8 :
+    unsigned lines = text_equal(root, "help") ? 11 :
                      text_equal(root, "about") ? 3 :
                      text_equal(root, "fetch") ? 4 :
                      text_equal(root, "net") ? 5 :
                      text_equal(root, "fs") ? 3 :
+                     text_equal(root, "format") ? 3 :
                      text_equal(root, "carpkg") ? 5 :
+                     text_equal(root, "cartask") ? CARTASK_ROWS :
                      text_equal(root, "carsonbrowse") || text_equal(root, "firefox") ? 4 :
                      text_equal(root, "clear") || text_equal(root, "test_panic") ? 0 : 1;
     unsigned max_rows = term_h > 110 ? (unsigned)((term_h - 110) / 26) : 1;
@@ -877,6 +963,9 @@ static void run_command(void)
         output_line("NET [STATUS|UP|DHCP|WIFI|HELP]", 5, TEXT);
         output_line("CARPKG - PACKAGE MANAGER", 6, TEXT);
         output_line("CARSONBROWSE - BROWSER STATUS", 7, TEXT);
+        output_line("CARTASK - LIVE TASK MANAGER", 8, TEXT);
+        output_line("MKDIR PATH - CREATE DIRECTORY", 9, TEXT);
+        output_line("FORMAT [CONFIRM] - FORMAT ATA DISK", 10, TEXT);
     } else if (text_equal(root, "clear")) {
         rect(term_x + 12, term_y + 54, term_w - 24, term_h - 110, PANEL);
         terminal_output_row = 0;
@@ -893,12 +982,37 @@ static void run_command(void)
     } else if (text_equal(root, "net")) {
         output_line("NETWORK SUPPORT DISABLED IN THIS OFFLINE BUILD", 0, MUTED);
         output_line("NO NETWORK DRIVER OR PACKET STACK IS LOADED", 1, TEXT);
+    } else if (text_equal(root, "mkdir")) {
+        if (argc < 2) output_line("USAGE: MKDIR PATH", 0, MUTED);
+        else if (fs_make_dir(argv[1])) output_line("DIRECTORY CREATED", 0, ACCENT);
+        else output_line("MKDIR FAILED - CHECK FAT32, PATH, OR 8.3 NAME", 0, MUTED);
+    } else if (text_equal(root, "format")) {
+        if (argc == 1) {
+            output_line("WARNING: PRIMARY-MASTER DISK WILL BE ERASED", 0, MUTED);
+            output_line("CREATES ONE MBR FAT32 PARTITION", 1, TEXT);
+            output_line("TYPE FORMAT CONFIRM TO CONTINUE", 2, ACCENT);
+        } else if (argc == 2 && text_equal(argv[1], "confirm")) {
+            output_line("FORMATTING PRIMARY-MASTER ATA DISK...", 0, ACCENT);
+            if (fs_format_fat32()) {
+                output_line("FORMAT COMPLETE - FAT32 MOUNTED", 1, ACCENT);
+                output_line("USE FS TO CHECK FILESYSTEM STATUS", 2, TEXT);
+            } else {
+                output_line("FORMAT FAILED - CHECK DISK / ATA STATUS", 1, MUTED);
+                output_line("CHECK FS STATUS AFTER REBOOT", 2, TEXT);
+            }
+        } else {
+            output_line("USAGE: FORMAT OR FORMAT CONFIRM", 0, MUTED);
+            output_line("CONFIRM ERASES THE PRIMARY-MASTER DISK", 1, TEXT);
+            output_line("NO OTHER DISK TARGETS ARE SUPPORTED", 2, TEXT);
+        }
     } else if (text_equal(root, "fs")) {
         output_line("FILESYSTEM:", 0, ACCENT);
-        output_line(fs_is_mounted() ? "FAT32: MOUNTED READ ONLY" : "FAT32: NOT MOUNTED", 1, TEXT);
+        output_line(fs_is_mounted() ? "FAT32: MOUNTED READ-WRITE" : "FAT32: NOT MOUNTED", 1, TEXT);
         output_line(fs_status(), 2, MUTED);
     } else if (text_equal(root, "carpkg")) {
         carpkg_run(argc, argv);
+    } else if (text_equal(root, "cartask")) {
+        cartask_start();
     } else if (text_equal(root, "carsonbrowse") || text_equal(root, "firefox")) {
         output_line("CARSONBROWSE STATUS", 0, ACCENT);
         output_line("NETWORKING: DISABLED IN THIS OFFLINE BUILD", 1, MUTED);
@@ -965,7 +1079,44 @@ static void keyboard_poll(void)
     if (sc == 0xB8) { alt_pressed = 0; draw_desktop(); return; }
     if (sc == 0x2A || sc == 0x36) { shift_pressed = 1; return; }
     if (sc == 0xAA || sc == 0xB6) { shift_pressed = 0; return; }
+    /* Accept Enter from translated Set-1 and native Set-2 keyboards.
+       Some VM keyboard paths expose Set-2's 0x5A instead of Set-1's 0x1C. */
+    if (sc == 0x1C || sc == 0x5A) {
+        if (!cartask_active && focused_window == 0 && window_visible[0] && !window_minimized[0]) {
+            serial_write("CarsonShell: Enter key detected\\n");
+            run_command();
+        }
+        return;
+    }
     if (sc & 0x80) return;
+
+    if (cartask_active) {
+        char task_key = key_character(sc);
+        if (task_key == 'q' || task_key == 'Q') {
+            cartask_active = 0;
+
+            /* Discard the monitor rows and restore the shell's real history cursor. */
+            terminal_output_row = cartask_base_row;
+            terminal_history_count = cartask_base_row;
+            rect(term_x + 12, term_y + 54, term_w - 24, term_h - 110, PANEL);
+
+            output_line("CARTASK CLOSED - BACK TO CARSONSHELL", 0, ACCENT);
+            ++terminal_output_row;
+            serial_write("CarTask: monitor closed; shell display restored\n");
+
+            draw_terminal_history();
+            draw_input(0);
+            flush_region(term_x + 12, term_y + 54, term_w - 24, term_h - 110);
+            flush_region(term_x + 12, term_y + term_h - 43, term_w - 24, 30);
+        } else if (task_key == 'r' || task_key == 'R') {
+            ++cartask_refresh_count;
+            serial_write("CarTask: refresh key detected; count=");
+            serial_write_u64(cartask_refresh_count);
+            serial_write("\n");
+            cartask_draw();
+        }
+        return;
+    }
 
     if (sc == 0x0F) {
         focused_window ^= 1u;
@@ -975,7 +1126,6 @@ static void keyboard_poll(void)
     }
     if (focused_window != 0 || !window_visible[0] || window_minimized[0]) return;
 
-    if (sc == 0x1C) { run_command(); return; }
     if (sc == 0x0E) {
         if (command_len) command[--command_len] = 0;
         draw_input(1);
@@ -1113,8 +1263,7 @@ static void handle_mouse_click(void)
                 window_visible[id] = 0;
                 window_minimized[id] = 0;
             }
-            focused_window = id;
-            return;
+            focused_window = id;            return;
         }
         if (mouse_x >= x && mouse_x < x + w &&
             mouse_y >= y && mouse_y < y + 27) {
@@ -1250,6 +1399,7 @@ void kernel_main(void)
     serial_write("\nCarsonOS Hybrid\n");
     serial_write("Boot status: kernel entry reached\n");
     framebuffer_init();
+    fs_set_write_progress_hook(carson_save_progress);
     boot_screen_draw();
     carson_init_begin(boot_log);
     carson_init_stage("Loading CPU exception manager");
@@ -1271,7 +1421,7 @@ void kernel_main(void)
         serial_write_u64(ata_sector_count());
         serial_write("\n");
         if (fs_init()) {
-            serial_write("Filesystem: FAT32 mounted read-only\n");
+            serial_write("Filesystem: FAT32 mounted read-write\n");
             carson_init_report("FAT32 filesystem", 1);
         } else {
             serial_write("Filesystem: "); serial_write(fs_status()); serial_write("\n");
@@ -1311,6 +1461,7 @@ void kernel_main(void)
     }
     carson_init_finish();
     for (;;) {
+        cartask_poll();
         mouse_poll();
         keyboard_poll();
         __asm__ volatile ("pause");
