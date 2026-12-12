@@ -67,26 +67,29 @@ These choices may evolve as the project develops.
 
 ## Repository layout
 
+The current source tree is organized as follows:
+
 ```text
 CarsonOS-Hybrid/
-├── boot/                 # Bootloader configuration and assets
+├── .github/workflows/     # ISO build and shell checks
+├── apps/carsonbrowse/     # CarsonBrowse parser/request core and host tests
+├── assets/                # Project assets
+├── boot/                  # Limine configuration
+├── carpkg/                # In-OS package-manager bootstrap and notes
 ├── kernel/
-│   ├── arch/x86_64/      # Architecture-specific code
-│   ├── drivers/          # Device drivers
-│   ├── include/          # Kernel headers
-│   └── mm/               # Memory management
-├── userland/
-│   ├── coreutils/        # Basic command-line utilities
-│   ├── services/         # User-space services
-│   └── shell/            # CarsonShell
-├── libraries/            # Shared user-space libraries
-├── filesystem/           # Filesystem code and tools
-├── desktop/              # Future graphical environment
-├── apps/                 # Future applications
-├── scripts/              # Build and development scripts
-├── build/                # Generated build output
-└── iso/                  # ISO staging/output
+│   ├── arch/x86_64/       # Entry point, CPU helpers, exception stubs
+│   ├── drivers/           # PCI, E1000 networking, ATA storage
+│   ├── fs/                # FAT32 reader
+│   ├── include/           # Kernel headers
+│   ├── mm/                # Memory and MMIO mapping
+│   └── main.c             # Current kernel, shell, and desktop prototype
+├── packages/              # Package repository metadata
+├── Scripts/               # Host setup scripts
+├── tools/                 # Host-side carpkg utility
+└── userland/init/         # Kernel-integrated CarsonInit bootstrap
 ```
+
+Planned areas such as a separate user-space shell, services, shared libraries, and a standalone desktop are roadmap items; they are not separate source directories yet.
 
 ## Development environment
 
