@@ -1,4 +1,71 @@
-<!doctype HTML>
-<HTML>
-<h1>Carson-OS hybrid is a os currently being tested on</h1>
-</HTML>
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="CarsonOS Hybrid is an experimental x86_64 operating-system project.">
+  <meta name="theme-color" content="#101827">
+  <title>CarsonOS Hybrid</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      background: #101827;
+      color: #e5edf8;
+    }
+    * { box-sizing: border-box; }
+    body {
+      min-height: 100vh;
+      margin: 0;
+      display: grid;
+      place-items: center;
+      padding: 2rem;
+      background: radial-gradient(ellipse at top, #203653 0, #101827 60%);
+    }
+    main {
+      width: min(100%, 760px);
+      padding: clamp(2rem, 6vw, 4rem);
+      border: 1px solid #344761;
+      border-radius: 1.25rem;
+      background: rgb(17 29 46 / 92%);
+      box-shadow: 0 24px 80px rgb(0 0 0 / 30%);
+      text-align: center;
+    }
+    .eyebrow {
+      color: #80c7ff;
+      font-size: .8rem;
+      font-weight: 700;
+      letter-spacing: .16em;
+      text-transform: uppercase;
+    }
+    h1 { margin: .75rem 0; font-size: clamp(2.2rem, 7vw, 4rem); }
+    p { color: #bdcbe0; line-height: 1.7; }
+    a {
+      display: inline-block;
+      margin-top: 1rem;
+      padding: .8rem 1.2rem;
+      border-radius: .65rem;
+      background: #2878c7;
+      color: white;
+      font-weight: 650;
+      text-decoration: none;
+    }
+    a:hover { background: #368bdc; }
+    a:focus-visible { outline: 3px solid #a9d8ff; outline-offset: 4px; }
+  </style>
+</head>
+<body>
+  <main>
+    <p class="eyebrow">Experimental operating system</p>
+    <h1>CarsonOS Hybrid</h1>
+    <p>
+      An experimental x86_64 operating-system project exploring an original
+      kernel, a Linux-inspired userland, and custom developer tools.
+    </p>
+    <p>Currently in active development. Features and hardware support are still evolving.</p>
+    <a href="https://github.com/carjam120443-netizen/CarsonOS-Hybrid">
+      Explore the source on GitHub
+    </a>
+  </main>
+</body>
+</html>
