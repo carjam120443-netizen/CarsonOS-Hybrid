@@ -1,6 +1,6 @@
 # CarsonOS Hybrid — Development Status
 
-_Last updated: 2026-11-30_
+_Last updated: 2026-12-12_
 
 This file is the project's handoff note: it records what is known about the current implementation, what has been tested, what still needs verification, and the next development steps. Update it whenever a milestone changes.
 
@@ -20,8 +20,8 @@ Primary repository: https://github.com/carjam120443-netizen/CarsonOS-Hybrid
 | Framebuffer request and drawing code | Implemented, not yet confirmed working | The last reported serial log said `Framebuffer: unavailable`. A later request-ID fix was pushed, but a successful framebuffer response has not yet been confirmed in the available development notes. |
 | CarsonOS boot splash | Implemented in source | Depends on successful framebuffer initialization; a black screen was previously reported. |
 | CarsonNet shell controls | Implemented in source, needs VM verification | `net status`, `net up`, and `net help` inspect/retry the VirtualBox E1000 controller. DHCP, IP configuration, DNS resolution, ping, and live internet transport are not implemented. |
-| CarsonShell prompt and command handling | Present in source, needs VM verification | Current source polls the PS/2 controller and implements `help`, `clear`, and `about`. Do not assume keyboard input works until tested. |
-| CarsonWM / desktop | Initial prototype implemented, not yet VM-tested | Basic desktop, Terminal and System Info windows, taskbar, and Tab-based focus switching are in `kernel/main.c`. No mouse or window dragging yet. |
+| CarsonShell prompt and command handling | Present in source, needs VM verification | Current source polls the PS/2 controller and includes basic commands plus `net` and `carpkg` command groups. Do not assume keyboard input works until tested. |
+| CarsonWM / desktop | Prototype implemented, not yet VM-tested | Basic desktop, Terminal and System Info windows, taskbar, Tab focus switching, PS/2 mouse polling, pointer rendering, window controls, and window dragging are present in `kernel/main.c`. These still need VM verification. |
 
 **Last known ISO size:** approximately 4.2 MB (reported by the developer for recent builds). This is a historical observation, not a guaranteed size for future builds.
 
@@ -85,8 +85,8 @@ The following files were inspected on 2026-11-24:
 
 - The keyboard code polls ports `0x64` and `0x60` directly.
 - The key map currently covers a small set of letters and space; it is not a complete keyboard layout.
-- There is no full keyboard driver, interrupt-driven input, terminal scrollback, process model, or user-space shell yet.
-- The current built-in commands are `help`, `clear`, and `about`.
+- There is no full keyboard driver, interrupt-driven input, process model, or separate user-space shell yet. The current terminal has a fixed-size in-kernel history buffer.
+- The built-in command set also includes `fetch`, `net`, `fs`, `carpkg`, and a CarsonBrowse beta placeholder; several operations intentionally report that their implementation is deferred.
 - The current prompt and drawing layout use fixed screen coordinates in places, so different framebuffer resolutions need testing.
 - The shell runs inside the kernel; it is not yet a separate user-space program.
 
@@ -141,7 +141,7 @@ A successful GitHub Actions build only proves that the ISO build completed. It d
 - [x] Initial framebuffer drawing implementation
 - [x] CarsonOS ASCII logo asset
 - [x] Initial CarsonShell code and basic command parser
-- [ ] Confirm framebuffer output on a fresh ISO in VirtualBox\n- [ ] Confirm CarsonWM desktop, windows, and Tab focus switching in VirtualBox
+- [ ] Confirm framebuffer output on a fresh ISO in VirtualBox\n- [ ] Confirm CarsonWM desktop, windows, Tab focus switching, mouse pointer, window controls, and dragging in VirtualBox
 - [ ] Confirm keyboard input and shell commands in VirtualBox
 - [ ] Improve text rendering, line handling, scrolling, and screen-size handling
 - [ ] Add reliable keyboard support and a clean input abstraction
