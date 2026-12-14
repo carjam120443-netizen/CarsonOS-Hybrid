@@ -31,6 +31,10 @@ int main(void)
     assert(strstr(request, "CarsonBrowse/0.1-beta"));
     assert(!cb_url_parse("https://example.com", &u));
     assert(!cb_url_parse("http://user@example.com", &u));
+    assert(!cb_url_parse("http://bad_host/", &u));
+    assert(!cb_url_parse("http://example.com/a b", &u));
+    assert(!cb_url_parse("http://example.com/\r\nX-Injected: yes", &u));
+    assert(!cb_url_parse("http://example.com\r\nX-Injected: yes/", &u));
     assert(cb_http_parse(raw, strlen(raw), &r) && r.status == 200 &&
            r.body_length == 5 && !memcmp(r.body, "hello", 5));
     assert(cb_html_to_text(html, strlen(html), &d) && !strcmp(d.title, "Demo"));

@@ -24,6 +24,11 @@ int cb_url_parse(const char *s, cb_url *o)
     size_t n;
     unsigned port = 80;
     if (!s || !o || strncmp(s, "http://", 7)) return 0;
+    /* Reject whitespace and control bytes before they can enter an HTTP
+     * request line or header. This prevents request/header injection. */
+    for (const unsigned char *q = (const unsigned char *)s; *q; ++q) {
+        if (*q <= 0x20u || *q == 0x7Fu) return 0;
+    }
     memset(o, 0, sizeof(*o));
     p = s + 7;
     e = p;
@@ -32,7 +37,24 @@ int cb_url_parse(const char *s, cb_url *o)
         memchr(p, '[', (size_t)(e - p))) return 0;
     colon = memchr(p, ':', (size_t)(e - p));
     n = colon ? (size_t)(colon - p) : (size_t)(e - p);
-    if (!cp(o->host, sizeof(o->host), p, n)) return 0;
+    if (!n || !cp(o->host, sizeof(o->host), p, n)) return 0;
+    /* This beta parser supports DNS-style and IPv4-style hosts, not IPv6
+     * literals. Validate labels so malformed authority text is rejected. */
+    for (size_t i = 0; i < n; ++i) {
+        unsigned char c = (unsigned char)p[i];
+        if (isalnum(c)) continue;
+        if (c == '.') {
+            if (i == 0 || i + 1 == n || p[i - 1] == '.' || p[i - 1] == '-')
+                return 0;
+            continue;
+        }
+        if (c == '-') {
+            if (i == 0 || i + 1 == n || p[i - 1] == '.' || p[i + 1] == '.')
+                return 0;
+            continue;
+        }
+        return 0;
+    }
     if (colon) {
         const char *q = colon + 1;
         if (q == e) return 0;
