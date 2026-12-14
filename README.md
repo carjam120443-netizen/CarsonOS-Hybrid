@@ -25,7 +25,7 @@
 
 The initial target is **x86_64 PCs**, with development and testing focused on virtual machines before any physical-hardware experiments.
 
-> **Project status:** Experimental beta development. The repository includes the CarsonWM desktop prototype, CarsonBrowse's text-first HTTP parser/request core, an E1000 driver prototype, and CarsonNet packet-building/parsing foundations. Live internet access, DHCP/IP configuration, HTTPS, Wi-Fi hardware support, and a complete browser UI are not implemented yet. CarsonShell includes initial `net status`, `net up`, and `net help` diagnostics for the VirtualBox E1000 adapter. CarsonDisk is an early host-side utility for creating and quick-formatting FAT32 virtual-disk image files; it is not yet integrated into the running OS.
+> **Project status:** Experimental beta development. The repository includes the CarsonWM desktop prototype, CarsonBrowse's text-first HTTP parser/request core, an E1000 driver prototype, CarsonNet packet-building/parsing foundations, and a native CarsonShell disk-inventory command. Live internet access, DHCP/IP configuration, HTTPS, Wi-Fi hardware support, and a complete browser UI are not implemented yet. CarsonShell includes initial `net status`, `net up`, `net help`, `disk list`, and `disk info` commands. Native disk formatting remains disabled until CarsonOS can safely select a separate data disk instead of risking the disk containing the running OS. CarsonDisk is also available as a host-side utility for preparing disposable VM image files.
 
 ## Project goals
 
@@ -150,7 +150,8 @@ The kernel ELF can be built with `make` using an x86_64 GCC toolchain and NASM. 
 - [ ] Define the system-call ABI
 - [ ] Start CarsonShell and basic userland utilities
 - [ ] Add filesystem and process support
-- [ ] Integrate disk management and formatting into CarsonOS
+- [x] Add native, offline disk inventory (`disk list` / `disk info`) to CarsonShell
+- [ ] Add safe secondary-disk selection and native FAT32 formatting
 - [ ] Explore a graphical desktop
 - [ ] Produce documented bootable ISO releases
 
