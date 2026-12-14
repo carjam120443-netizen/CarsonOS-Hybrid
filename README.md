@@ -25,7 +25,7 @@
 
 The initial target is **x86_64 PCs**, with development and testing focused on virtual machines before any physical-hardware experiments.
 
-> **Project status:** Experimental beta development. The repository includes the CarsonWM desktop prototype, CarsonBrowse's text-first HTTP parser/request core, an E1000 driver prototype, and CarsonNet packet-building/parsing foundations. Live internet access, DHCP/IP configuration, HTTPS, Wi-Fi hardware support, and a complete browser UI are not implemented yet. CarsonShell includes initial `net status`, `net up`, and `net help` diagnostics for the VirtualBox E1000 adapter.
+> **Project status:** Experimental beta development. The repository includes the CarsonWM desktop prototype, CarsonBrowse's text-first HTTP parser/request core, an E1000 driver prototype, and CarsonNet packet-building/parsing foundations. Live internet access, DHCP/IP configuration, HTTPS, Wi-Fi hardware support, and a complete browser UI are not implemented yet. CarsonShell includes initial `net status`, `net up`, and `net help` diagnostics for the VirtualBox E1000 adapter. CarsonDisk is an early host-side utility for creating and quick-formatting FAT32 virtual-disk image files; it is not yet integrated into the running OS.
 
 ## Project goals
 
@@ -33,7 +33,7 @@ The initial target is **x86_64 PCs**, with development and testing focused on vi
 - Boot through the Limine bootloader using the Limine boot protocol.
 - Build kernel components primarily in C, with NASM assembly where low-level entry or CPU support requires it.
 - Establish memory management, interrupt handling, basic drivers, and a system-call interface.
-- Create a small userland with system services, command-line utilities, and the CarsonShell command interpreter.
+- Create a small userland with system services, libraries, shell, and command-line utilities.
 - Work toward filesystem support, process management, and eventually a graphical desktop.
 - Produce reproducible build scripts and a bootable ISO for virtual-machine testing.
 
@@ -79,6 +79,8 @@ CarsonOS-Hybrid/
 │   ├── coreutils/        # Basic command-line utilities
 │   ├── services/         # User-space services
 │   └── shell/            # CarsonShell
+├── tools/                # Host-side development utilities, including CarsonDisk
+├── tests/                # Host-side utility tests
 ├── libraries/            # Shared user-space libraries
 ├── filesystem/           # Filesystem code and tools
 ├── desktop/              # Future graphical environment
@@ -86,6 +88,36 @@ CarsonOS-Hybrid/
 ├── scripts/              # Build and development scripts
 ├── build/                # Generated build output
 └── iso/                  # ISO staging/output
+```
+
+## CarsonDisk: virtual-disk image utility
+
+CarsonDisk currently runs on the development host, not inside CarsonOS. It creates, inspects, and quick-formats **regular virtual-disk image files** as FAT32 superfloppy volumes. The image can then be attached to a VM as a secondary virtual disk.
+
+Create a new 2 GiB image:
+
+```sh
+python3 tools/carsondisk.py create --image vm-data.img --size-mib 2048
+```
+
+Inspect an image:
+
+```sh
+python3 tools/carsondisk.py info --image vm-data.img
+```
+
+Quick-format an existing image:
+
+```sh
+python3 tools/carsondisk.py format --image vm-data.img
+```
+
+Formatting requires typing the exact confirmation phrase shown by the tool. The utility refuses symbolic links and non-regular files, including raw block-device paths. `create` never overwrites an existing file. This is a quick format: it replaces filesystem metadata but does not securely erase old file-data sectors. The current formatter creates a FAT32 volume across the entire image; it does not create a partition table or format physical disks.
+
+Run the host-side tests with:
+
+```sh
+make carsondisk-check
 ```
 
 ## Development environment
@@ -118,6 +150,7 @@ The kernel ELF can be built with `make` using an x86_64 GCC toolchain and NASM. 
 - [ ] Define the system-call ABI
 - [ ] Start CarsonShell and basic userland utilities
 - [ ] Add filesystem and process support
+- [ ] Integrate disk management and formatting into CarsonOS
 - [ ] Explore a graphical desktop
 - [ ] Produce documented bootable ISO releases
 
@@ -125,7 +158,7 @@ The kernel ELF can be built with `make` using an x86_64 GCC toolchain and NASM. 
 
 CarsonOS Hybrid is experimental software. Test early builds in an isolated virtual machine with disposable virtual disks. Do not use experimental images on a primary computer or on disks containing important data.
 
-No physical-disk installation procedure is provided at this stage.
+No physical-disk installation procedure is provided at this stage. CarsonDisk is intentionally limited to regular image files and should be used with disposable VM images.
 
 ## Contributing
 
