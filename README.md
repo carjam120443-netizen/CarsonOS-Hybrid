@@ -169,3 +169,16 @@ Issues, design discussions, and focused pull requests are welcome. Please descri
 The original project files in this repository are licensed under the MIT License; see [LICENSE](LICENSE).
 
 Third-party code, tools, bootloader components, and assets remain subject to their respective licenses. Their required notices must be preserved.
+
+
+## Native CarsonOS disk commands
+
+CarsonShell includes a kernel-built, offline disk inventory command:
+
+- `disk list` — reports the detected ATA primary-master disk and valid MBR partition entries.
+- `disk info` — reports the detected disk's sector count and sector size.
+- `disk format` — currently refuses to format anything.
+
+The native command is compiled from `kernel/drivers/storage/disk.c` and linked into the kernel through the root Makefile. It requires no guest-side Python installation or network connection.
+
+**Formatting is intentionally disabled for now.** The current ATA driver exposes only the primary-master device, which may contain the running OS. Formatting must wait until the storage layer can identify and safely target a separate virtual disk or partition. The inventory commands are read-only and do not modify disk sectors.
