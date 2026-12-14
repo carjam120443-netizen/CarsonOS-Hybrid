@@ -1,7 +1,7 @@
 #include <stdint.h>
-#include "ata.h"
-#include "arch.h"
-#include "disk.h"
+#include "../../include/ata.h"
+#include "../../include/arch.h"
+#include "../../include/disk.h"
 
 #define SECTOR_SIZE 512u
 #define MBR_PARTITIONS 4u
