@@ -5,6 +5,7 @@
 #include "include/net.h"
 #include "include/ata.h"
 #include "include/fat32.h"
+#include "include/disk.h"
 #include "../build/generated/package_catalog.h"
 #include "../userland/init/carson_init.h"
 
@@ -923,6 +924,7 @@ static void run_command(void)
                      text_equal(root, "about") ? 3 :
                      text_equal(root, "fetch") ? 4 :
                      text_equal(root, "net") ? 5 :
+                     text_equal(root, "disk") ? 9 :
                      text_equal(root, "fs") ? 3 :
                      text_equal(root, "carpkg") ? 5 :
                      text_equal(root, "carsonbrowse") || text_equal(root, "firefox") ? 4 :
@@ -947,6 +949,7 @@ static void run_command(void)
         output_line("TEST_PANIC - TEST PANIC SCREEN", 4, TEXT);
         output_line("NET [STATUS|UP|DHCP|WIFI|HELP]", 5, TEXT);
         output_line("CARPKG - PACKAGE MANAGER", 6, TEXT);
+        output_line("DISK [LIST|INFO|FORMAT] - DISK TOOLS", 7, TEXT);
         output_line("CARSONBROWSE - BROWSER STATUS", 7, TEXT);
     } else if (text_equal(root, "clear")) {
         rect(term_x + 12, term_y + 54, term_w - 24, term_h - 110, PANEL);
@@ -963,6 +966,8 @@ static void run_command(void)
         output_line("FRAMEBUFFER: ACTIVE", 3, TEXT);
     } else if (text_equal(root, "net")) {
         net_run(argc, argv);
+    } else if (text_equal(root, "disk")) {
+        disk_command(argc, argv, output_line, ACCENT, TEXT, MUTED);
     } else if (text_equal(root, "fs")) {
         output_line("FILESYSTEM:", 0, ACCENT);
         output_line(fs_is_mounted() ? "FAT32: MOUNTED READ ONLY" : "FAT32: NOT MOUNTED", 1, TEXT);
