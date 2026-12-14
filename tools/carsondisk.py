@@ -171,15 +171,19 @@ def create_image(path: Path, size_mib: int) -> dict[str, int]:
         raise CarsonDiskError("Output already exists; CarsonDisk never overwrites during create.")
     if size_mib * 1024 * 1024 // SECTOR_SIZE > 0xFFFFFFFF:
         raise CarsonDiskError("Requested image is too large.")
+    created = False
     try:
         with path.open("xb") as image:
+            created = True
             image.truncate(size_mib * 1024 * 1024)
         return format_image(path, confirmed=True)
     except Exception:
-        try:
-            path.unlink()
-        except OSError:
-            pass
+        # Never unlink a path unless this invocation successfully created it.
+        if created:
+            try:
+                path.unlink()
+            except OSError:
+                pass
         raise
 
 
