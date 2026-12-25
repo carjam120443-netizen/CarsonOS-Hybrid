@@ -609,7 +609,7 @@ static void draw_desktop(void)
     if (diagnose) serial_write("CarsonWM diagnostic: app menu drawing started\n");
     draw_app_menu();
     if (diagnose) serial_write("CarsonWM diagnostic: app menu drawing completed\n");
-    if (window_visible[0] && !window_minimized[0])
+    if (focused_window == 0 && window_visible[0] && !window_minimized[0])
         draw_input(0);
     if (diagnose) serial_write("CarsonWM diagnostic: terminal input area painted\n");
     /* This lamp reports that the kernel is running, not measured CPU usage. */
