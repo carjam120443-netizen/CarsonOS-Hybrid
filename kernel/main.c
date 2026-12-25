@@ -712,6 +712,11 @@ void carson_exception_handler(struct exception_frame *f) {
     serial_write("\nRIP: "); serial_write_hex(f->rip);
     serial_write("\nCS: "); serial_write_hex(f->cs);
     serial_write("\nRFLAGS: "); serial_write_hex(f->rflags);
+    if (f->vector == 14) {
+        uint64_t cr2;
+        __asm__ volatile ("mov %%cr2, %0" : "=r"(cr2));
+        serial_write("\nCR2: "); serial_write_hex(cr2);
+    }
     serial_write("\n");
     if (fb) {
         char v[17]; uint64_t w=fb->width,h=fb->height;
