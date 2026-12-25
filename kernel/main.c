@@ -49,11 +49,45 @@ static volatile uint64_t limine_requests_end_marker[2] = {
 };
 
 #define COM1 0x3F8
-#define BG 0x08111F
-#define PANEL 0x101E30
-#define ACCENT 0x35D0C5
-#define TEXT 0xE8F1FA
-#define MUTED 0x8DA6BD
+static uint32_t theme_bg = 0x08111F;
+static uint32_t theme_panel = 0x101E30;
+static uint32_t theme_accent = 0x35D0C5;
+static uint32_t theme_text = 0xE8F1FA;
+static uint32_t theme_muted = 0x8DA6BD;
+#define BG theme_bg
+#define PANEL theme_panel
+#define ACCENT theme_accent
+#define TEXT theme_text
+#define MUTED theme_muted
+
+enum { THEME_DEFAULT, THEME_CUSTOM, THEME_CHRISTMAS, THEME_COUNT };
+static unsigned active_theme = THEME_CUSTOM;
+
+static void apply_theme(unsigned theme)
+{
+    if (theme >= THEME_COUNT) return;
+    active_theme = theme;
+    if (theme == THEME_DEFAULT) {
+        theme_bg = 0x0B1220;
+        theme_panel = 0x162235;
+        theme_accent = 0x6EA8FE;
+        theme_text = 0xEDF4FF;
+        theme_muted = 0xA0B2C8;
+    } else if (theme == THEME_CUSTOM) {
+        /* Preserve the original CarsonOS dark + teal appearance exactly. */
+        theme_bg = 0x08111F;
+        theme_panel = 0x101E30;
+        theme_accent = 0x35D0C5;
+        theme_text = 0xE8F1FA;
+        theme_muted = 0x8DA6BD;
+    } else {
+        theme_bg = 0x102018;
+        theme_panel = 0x182B20;
+        theme_accent = 0xE05252;
+        theme_text = 0xF3F5E9;
+        theme_muted = 0xA9C5AE;
+    }
+}
 
 static struct limine_framebuffer *fb;
 
@@ -557,8 +591,8 @@ static void draw_desktop(void)
         uint64_t side=sw>190?166:sw/3;
         rect(sx+8,sy+36,side,sh>48?sh-44:sh,0x0B1826);
         rect(sx+8+side,sy+36,1,sh>48?sh-44:sh,MUTED);
-        static const char *pages[5]={"SYSTEM","DISPLAY","APPEARANCE","NETWORK","ABOUT"};
-        for(unsigned p=0;p<5;++p) {
+        static const char *pages[6]={"SYSTEM","DISPLAY","APPEARANCE","THEMES","NETWORK","ABOUT"};
+        for(unsigned p=0;p<6;++p) {
             uint64_t py=sy+52+p*34;
             if(settings_page==p) rect(sx+14,py-5,side>18?side-12:side,27,0x19364A);
             text(pages[p],sx+22,py,TEXT,1);
@@ -580,11 +614,20 @@ static void draw_desktop(void)
             text("BRIGHTNESS CONTROL: NOT AVAILABLE",cx,cy+112,MUTED,1);
             text("DISPLAY SCALING: NOT IMPLEMENTED",cx,cy+140,MUTED,1);
         } else if(settings_page==2) {
-            text("COLOR SCHEME: CARSONOS DARK",cx,cy+48,TEXT,1);
-            text("ACCENT COLOR: TEAL",cx,cy+78,TEXT,1);
+            text("COLOR SCHEME: ACTIVE THEME",cx,cy+48,TEXT,1);
+            text("ACCENT COLOR: THEME CONTROLLED",cx,cy+78,TEXT,1);
             rect(cx,cy+108,42,18,ACCENT);
-            text("THEME SAVING: NOT IMPLEMENTED",cx,cy+144,MUTED,1);
+            text("CHOOSE A THEME ON THE THEMES PAGE",cx,cy+144,MUTED,1);
         } else if(settings_page==3) {
+            text("SELECT A DESKTOP THEME",cx,cy+48,TEXT,1);
+            text("DEFAULT - BLUE ACCENT",cx,cy+84,active_theme==THEME_DEFAULT?ACCENT:TEXT,1);
+            rect(cx,cy+104,sw>side+56?sw-side-64:16,2,active_theme==THEME_DEFAULT?ACCENT:MUTED);
+            text("CUSTOM - ORIGINAL TEAL LOOK",cx,cy+132,active_theme==THEME_CUSTOM?ACCENT:TEXT,1);
+            rect(cx,cy+152,sw>side+56?sw-side-64:16,2,active_theme==THEME_CUSTOM?ACCENT:MUTED);
+            text("CHRISTMAS - RED AND GREEN",cx,cy+180,active_theme==THEME_CHRISTMAS?ACCENT:TEXT,1);
+            rect(cx,cy+200,sw>side+56?sw-side-64:16,2,active_theme==THEME_CHRISTMAS?ACCENT:MUTED);
+            text("CLICK A THEME TO APPLY IT",cx,cy+236,MUTED,1);
+        } else if(settings_page==4) {
             text(e1000_is_ready()?"ETHERNET: CONTROLLER READY":"ETHERNET: NOT READY",cx,cy+48,TEXT,1);
             text(e1000_is_ready()?(e1000_link_up()?"LINK: UP":"LINK: DOWN"):"LINK: UNAVAILABLE",cx,cy+78,TEXT,1);
             text("DHCP / IP CONFIGURATION: NOT IMPLEMENTED",cx,cy+112,MUTED,1);
@@ -1280,6 +1323,12 @@ static void handle_mouse_click(void)
                 else if(local_y>=111 && local_y<145) settings_page=2;
                 else if(local_y>=145 && local_y<179) settings_page=3;
                 else if(local_y>=179 && local_y<213) settings_page=4;
+                else if(local_y>=213 && local_y<247) settings_page=5;
+            } else if (id == 2 && settings_page == 3) {
+                uint64_t local_y=mouse_y-y;
+                if(local_y>=95 && local_y<145) apply_theme(THEME_DEFAULT);
+                else if(local_y>=145 && local_y<195) apply_theme(THEME_CUSTOM);
+                else if(local_y>=195 && local_y<245) apply_theme(THEME_CHRISTMAS);
             }
             return;
         }
