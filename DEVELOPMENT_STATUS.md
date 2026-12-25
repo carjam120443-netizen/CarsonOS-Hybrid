@@ -210,3 +210,16 @@ Added an initial **System Settings** window to the CarsonWM framebuffer desktop:
 - Unsupported controls are explicitly labeled as unavailable or not implemented. This is a read-only UI preview; it does not claim to change hardware settings or persist preferences.
 
 **Verification status:** source implementation committed on the feature branch; the GitHub Actions build and VirtualBox interaction still need verification. Do not describe the Settings app as tested until the new ISO has been booted.
+
+
+## 2026-12-25 — CarsonWM theme switching
+
+Added three selectable desktop themes to the native System Settings app:
+
+- **Default:** dark navy surfaces with a blue accent.
+- **Custom:** preserves the original CarsonOS dark + teal palette exactly; this is the startup selection so the existing desktop look remains unchanged.
+- **Christmas:** dark evergreen surfaces with red accents and pale text.
+
+The new **Themes** Settings page shows the available choices and highlights the active theme. Clicking a choice updates the shared desktop color palette and redraws the desktop. The existing Appearance page now points users to Themes.
+
+**Limitations:** theme selection is runtime-only and resets to Custom after reboot. There is no configuration persistence or general-purpose custom color editor yet. This change is source-implemented but still requires a successful Actions build and VirtualBox interaction test; do not describe it as verified until those checks pass.
