@@ -22,11 +22,21 @@ static uint64_t usable_bytes, region_count, hhdm_offset;
 #define HUGE_SIZE 0x200000ull
 #define MMIO_PML4_INDEX 510u
 #define COM1 0x3F8
+static uint8_t mmio_inb(uint16_t port)
+{
+ uint8_t value;
+ __asm__ volatile("inb %1,%0":"=a"(value):"Nd"(port));
+ return value;
+}
+static void mmio_outb(uint16_t port,uint8_t value)
+{
+ __asm__ volatile("outb %0,%1"::"a"(value),"Nd"(port));
+}
 static void mmio_log(const char *s)
 {
  while (*s) {
-  while ((*(volatile uint8_t *)(uintptr_t)(COM1+5) & 0x20u)==0) __asm__ volatile("pause");
-  *(volatile uint8_t *)(uintptr_t)COM1=(uint8_t)*s++;
+  while ((mmio_inb(COM1+5)&0x20u)==0) __asm__ volatile("pause");
+  mmio_outb(COM1,(uint8_t)*s++);
  }
 }
 static void mmio_log_hex(uint64_t v)
@@ -34,11 +44,10 @@ static void mmio_log_hex(uint64_t v)
  static const char h[]="0123456789ABCDEF";
  mmio_log("0x");
  for(int n=60;n>=0;n-=4) {
-  char c=h[(v>>n)&15u];
-  while ((*(volatile uint8_t *)(uintptr_t)(COM1+5) & 0x20u)==0) __asm__ volatile("pause");
-  *(volatile uint8_t *)(uintptr_t)COM1=(uint8_t)c;
+  while ((mmio_inb(COM1+5)&0x20u)==0) __asm__ volatile("pause");
+  mmio_outb(COM1,(uint8_t)h[(v>>n)&15u]);
  }
- mmio_log("\\n");
+ mmio_log("\n");
 }
 static uint64_t mmio_pdpt[512] __attribute__((aligned(4096)));
 static uint64_t mmio_pd[512] __attribute__((aligned(4096)));
