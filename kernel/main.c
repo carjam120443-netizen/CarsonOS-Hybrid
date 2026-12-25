@@ -1230,7 +1230,9 @@ static void mouse_init(void)
 static void handle_mouse_click(void)
 {
     /* Check title-bar controls before ordinary window focus. */
-    for (unsigned id = 0; id < 3; ++id) {
+    /* Hit-test in reverse paint order so the topmost window receives clicks. */
+    for (unsigned order = 0; order < 3; ++order) {
+        unsigned id = 2 - order;
         if (!window_visible[id] || window_minimized[id]) continue;
         uint64_t x = window_x[id], y = window_y[id];
         uint64_t w = window_w[id];
@@ -1268,7 +1270,7 @@ static void handle_mouse_click(void)
             drag_offset_x=mouse_x-x; drag_offset_y=mouse_y-y;
             return;
         }
-        if (mouse_x >= x && mouse_x < x + w &&
+        if (!app_menu_open && mouse_x >= x && mouse_x < x + w &&
             mouse_y >= y + 27 && mouse_y < y + window_h[id]) {
             focused_window=id;
             if (id == 2 && mouse_x < x + 184) {
