@@ -379,7 +379,9 @@ static void draw_window(uint64_t x, uint64_t y, uint64_t w, uint64_t h,
     rect(controls_x + 27, y + 11, 6, 6, 0x172536);
     text("X", controls_x + 47, y + 10, TEXT, 1);
     if (diagnose) serial_write("CarsonWM diagnostic: window controls painted\n");
-    if (diagnose) serial_write(id == 0 ? "CarsonWM diagnostic: terminal window draw completed\n" : "CarsonWM diagnostic: system window draw completed\n");
+    if (diagnose) serial_write(id == 0 ? "CarsonWM diagnostic: terminal window draw completed\n" :
+                              (id == 1 ? "CarsonWM diagnostic: system window draw completed\n" :
+                                         "CarsonWM diagnostic: settings window draw completed\n"));
 }
 
 static void draw_input(int present)
