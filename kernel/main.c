@@ -1266,6 +1266,19 @@ static void handle_mouse_click(void)
             drag_offset_x=mouse_x-x; drag_offset_y=mouse_y-y;
             return;
         }
+        if (mouse_x >= x && mouse_x < x + w &&
+            mouse_y >= y + 27 && mouse_y < y + window_h[id]) {
+            focused_window=id;
+            if (id == 2 && mouse_x < x + 184) {
+                uint64_t local_y=mouse_y-y;
+                if(local_y>=43 && local_y<77) settings_page=0;
+                else if(local_y>=77 && local_y<111) settings_page=1;
+                else if(local_y>=111 && local_y<145) settings_page=2;
+                else if(local_y>=145 && local_y<179) settings_page=3;
+                else if(local_y>=179 && local_y<213) settings_page=4;
+            }
+            return;
+        }
     }
 
     uint64_t taskbar_y = fb->height - 30;
