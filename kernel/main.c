@@ -54,6 +54,12 @@ static uint32_t theme_panel = 0x101E30;
 static uint32_t theme_accent = 0x35D0C5;
 static uint32_t theme_text = 0xE8F1FA;
 static uint32_t theme_muted = 0x8DA6BD;
+        theme_titlebar = 0x19364A;
+        theme_titlebar_inner = 0x172536;
+        theme_sidebar = 0x0B1826;
+static uint32_t theme_titlebar = 0x19364A;
+static uint32_t theme_titlebar_inner = 0x172536;
+static uint32_t theme_sidebar = 0x0B1826;
 #define BG theme_bg
 #define PANEL theme_panel
 #define ACCENT theme_accent
@@ -73,6 +79,9 @@ static void apply_theme(unsigned theme)
         theme_accent = 0x6EA8FE;
         theme_text = 0xEDF4FF;
         theme_muted = 0xA0B2C8;
+        theme_titlebar = 0x243B5A;
+        theme_titlebar_inner = 0x1B2C43;
+        theme_sidebar = 0x111D2E;
     } else if (theme == THEME_CUSTOM) {
         /* Preserve the original CarsonOS dark + teal appearance exactly. */
         theme_bg = 0x08111F;
@@ -86,6 +95,9 @@ static void apply_theme(unsigned theme)
         theme_accent = 0xE05252;
         theme_text = 0xF3F5E9;
         theme_muted = 0xA9C5AE;
+        theme_titlebar = 0x294A35;
+        theme_titlebar_inner = 0x203B2A;
+        theme_sidebar = 0x14251B;
     }
 }
 
@@ -401,7 +413,7 @@ static void draw_window(uint64_t x, uint64_t y, uint64_t w, uint64_t h,
     if (diagnose) serial_write("CarsonWM diagnostic: window border painted\n");
     rect(x + 2, y + 2, w - 4, h - 4, PANEL);
     if (diagnose) serial_write("CarsonWM diagnostic: window body painted\n");
-    rect(x + 2, y + 2, w - 4, 25, focused_window == id ? 0x19364A : 0x172536);
+    rect(x + 2, y + 2, w - 4, 25, focused_window == id ? theme_titlebar : theme_titlebar_inner);
     if (diagnose) serial_write("CarsonWM diagnostic: window titlebar painted\n");
     text(title, x + 12, y + 10, focused_window == id ? ACCENT : TEXT, 1);
     if (diagnose) serial_write("CarsonWM diagnostic: window title painted\n");
@@ -589,17 +601,17 @@ static void draw_desktop(void)
     if (window_visible[2] && !window_minimized[2]) {
         uint64_t sx=window_x[2], sy=window_y[2], sw=window_w[2], sh=window_h[2];
         uint64_t side=sw>190?166:sw/3;
-        rect(sx+8,sy+36,side,sh>48?sh-44:sh,0x0B1826);
+        rect(sx+8,sy+36,side,sh>48?sh-44:sh,theme_sidebar);
         rect(sx+8+side,sy+36,1,sh>48?sh-44:sh,MUTED);
         static const char *pages[6]={"SYSTEM","DISPLAY","APPEARANCE","THEMES","NETWORK","ABOUT"};
         for(unsigned p=0;p<6;++p) {
             uint64_t py=sy+52+p*34;
-            if(settings_page==p) rect(sx+14,py-5,side>18?side-12:side,27,0x19364A);
+            if(settings_page==p) rect(sx+14,py-5,side>18?side-12:side,27,theme_titlebar);
             text(pages[p],sx+22,py,TEXT,1);
         }
         uint64_t cx=sx+side+28, cy=sy+56;
         text(settings_page==0?"SYSTEM":settings_page==1?"DISPLAY":
-             settings_page==2?"APPEARANCE":settings_page==3?"NETWORK":"ABOUT",
+             settings_page==2?"APPEARANCE":settings_page==3?"THEMES":settings_page==4?"NETWORK":"ABOUT",
              cx,cy,ACCENT,2);
         rect(cx,cy+26,sw>side+56?sw-side-64:16,1,MUTED);
         if(settings_page==0) {
@@ -638,12 +650,12 @@ static void draw_desktop(void)
             text("BUILT WITH C, NASM, AND LIMINE",cx,cy+104,TEXT,1);
             text("PROJECT: CARJAM120443-NETIZEN",cx,cy+140,MUTED,1);
         }
-        text("READ-ONLY PREVIEW - EDITABLE SETTINGS ARE COMING",
+        text("THEMES APPLY NOW - SAVING AFTER REBOOT NOT AVAILABLE",
              cx,sh>34?sy+sh-28:sy+8,MUTED,1);
     }
 
     if (diagnose) serial_write("CarsonWM diagnostic: taskbar drawing started\n");
-    rect(0, fb->height - 30, fb->width, 30, 0x101E30);
+    rect(0, fb->height - 30, fb->width, 30, PANEL);
     rect(0, fb->height - 30, fb->width, 2, ACCENT);
     text("CARSONOS", 12, fb->height - 20, ACCENT, 1);
     text("TAB: SWITCH WINDOW", 120, fb->height - 20, MUTED, 1);
