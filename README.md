@@ -152,7 +152,7 @@ The kernel ELF can be built with `make` using an x86_64 GCC toolchain and NASM. 
 - [ ] Add filesystem and process support
 - [x] Add native, offline disk inventory (`disk list` / `disk info`) to CarsonShell
 - [ ] Add safe secondary-disk selection and native FAT32 formatting
-- [x] Add an initial CarsonWM System Settings window (read-only preview)
+- [x] Add native CarsonWM System Settings with runtime Default, Custom (original teal), and Christmas themes
 - [ ] Explore a graphical desktop
 - [ ] Produce documented bootable ISO releases
 
