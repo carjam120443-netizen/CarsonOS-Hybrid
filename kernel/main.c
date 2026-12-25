@@ -49,11 +49,54 @@ static volatile uint64_t limine_requests_end_marker[2] = {
 };
 
 #define COM1 0x3F8
-#define BG 0x08111F
-#define PANEL 0x101E30
-#define ACCENT 0x35D0C5
-#define TEXT 0xE8F1FA
-#define MUTED 0x8DA6BD
+static uint32_t theme_bg = 0x08111F;
+static uint32_t theme_panel = 0x101E30;
+static uint32_t theme_accent = 0x35D0C5;
+static uint32_t theme_text = 0xE8F1FA;
+static uint32_t theme_muted = 0x8DA6BD;
+static uint32_t theme_titlebar = 0x19364A;
+static uint32_t theme_titlebar_inner = 0x172536;
+static uint32_t theme_sidebar = 0x0B1826;
+#define BG theme_bg
+#define PANEL theme_panel
+#define ACCENT theme_accent
+#define TEXT theme_text
+#define MUTED theme_muted
+
+enum { THEME_DEFAULT, THEME_CUSTOM, THEME_CHRISTMAS, THEME_COUNT };
+static unsigned active_theme = THEME_CUSTOM;
+
+static void apply_theme(unsigned theme)
+{
+    if (theme >= THEME_COUNT) return;
+    active_theme = theme;
+    if (theme == THEME_DEFAULT) {
+        theme_bg = 0x0B1220;
+        theme_panel = 0x162235;
+        theme_accent = 0x6EA8FE;
+        theme_text = 0xEDF4FF;
+        theme_muted = 0xA0B2C8;
+        theme_titlebar = 0x243B5A;
+        theme_titlebar_inner = 0x1B2C43;
+        theme_sidebar = 0x111D2E;
+    } else if (theme == THEME_CUSTOM) {
+        /* Preserve the original CarsonOS dark + teal appearance exactly. */
+        theme_bg = 0x08111F;
+        theme_panel = 0x101E30;
+        theme_accent = 0x35D0C5;
+        theme_text = 0xE8F1FA;
+        theme_muted = 0x8DA6BD;
+    } else {
+        theme_bg = 0x102018;
+        theme_panel = 0x182B20;
+        theme_accent = 0xE05252;
+        theme_text = 0xF3F5E9;
+        theme_muted = 0xA9C5AE;
+        theme_titlebar = 0x294A35;
+        theme_titlebar_inner = 0x203B2A;
+        theme_sidebar = 0x14251B;
+    }
+}
 
 static struct limine_framebuffer *fb;
 
@@ -350,21 +393,24 @@ static int mouse_ready, keyboard_ready, shift_pressed, geometry_initialized;
 static int drag_window=-1;
 static uint64_t drag_offset_x, drag_offset_y;
 static int app_menu_open;
-static int window_visible[2] = {1, 1};
-static int window_minimized[2];
-static int window_maximized[2];
-static uint64_t window_x[2], window_y[2], window_w[2], window_h[2];
+static int window_visible[3] = {1, 1, 0};
+static int window_minimized[3];
+static int window_maximized[3];
+static uint64_t window_x[3], window_y[3], window_w[3], window_h[3];
+static unsigned settings_page;
 
 static void draw_window(uint64_t x, uint64_t y, uint64_t w, uint64_t h,
                         const char *title, unsigned id, int diagnose)
 {
-    if (diagnose) serial_write(id == 0 ? "CarsonWM diagnostic: terminal window draw entered\n" : "CarsonWM diagnostic: system window draw entered\n");
+    if (diagnose) serial_write(id == 0 ? "CarsonWM diagnostic: terminal window draw entered\n" :
+                              (id == 1 ? "CarsonWM diagnostic: system window draw entered\n" :
+                                         "CarsonWM diagnostic: settings window draw entered\n"));
     uint32_t border = focused_window == id ? ACCENT : MUTED;
     rect(x, y, w, h, border);
     if (diagnose) serial_write("CarsonWM diagnostic: window border painted\n");
     rect(x + 2, y + 2, w - 4, h - 4, PANEL);
     if (diagnose) serial_write("CarsonWM diagnostic: window body painted\n");
-    rect(x + 2, y + 2, w - 4, 25, focused_window == id ? 0x19364A : 0x172536);
+    rect(x + 2, y + 2, w - 4, 25, focused_window == id ? theme_titlebar : theme_titlebar_inner);
     if (diagnose) serial_write("CarsonWM diagnostic: window titlebar painted\n");
     text(title, x + 12, y + 10, focused_window == id ? ACCENT : TEXT, 1);
     if (diagnose) serial_write("CarsonWM diagnostic: window title painted\n");
@@ -376,7 +422,9 @@ static void draw_window(uint64_t x, uint64_t y, uint64_t w, uint64_t h,
     rect(controls_x + 27, y + 11, 6, 6, 0x172536);
     text("X", controls_x + 47, y + 10, TEXT, 1);
     if (diagnose) serial_write("CarsonWM diagnostic: window controls painted\n");
-    if (diagnose) serial_write(id == 0 ? "CarsonWM diagnostic: terminal window draw completed\n" : "CarsonWM diagnostic: system window draw completed\n");
+    if (diagnose) serial_write(id == 0 ? "CarsonWM diagnostic: terminal window draw completed\n" :
+                              (id == 1 ? "CarsonWM diagnostic: system window draw completed\n" :
+                                         "CarsonWM diagnostic: settings window draw completed\n"));
 }
 
 static void draw_input(int present)
@@ -459,13 +507,14 @@ static void draw_switcher(void)
     rect(x, y, w, h, ACCENT);
     rect(x + 2, y + 2, w - 4, h - 4, PANEL);
     text("ALT TAB", x + 14, y + 12, ACCENT, 1);
-    text(focused_window == 0 ? "CARSONSHELL" : "SYSTEM INFO",
+    static const char *names[3] = {"CARSONSHELL", "SYSTEM INFO", "SYSTEM SETTINGS"};
+    text(names[focused_window < 3 ? focused_window : 0],
          x + 14, y + 36, TEXT, 1);
     flush_framebuffer();
 }
 
 static uint64_t app_menu_x(void) { return 8; }
-static uint64_t app_menu_y(void) { return fb->height - 30 - 162; }
+static uint64_t app_menu_y(void) { return fb->height - 30 - 198; }
 
 static void draw_app_menu(void)
 {
@@ -473,13 +522,14 @@ static void draw_app_menu(void)
     uint64_t x = app_menu_x();
     uint64_t y = app_menu_y();
 
-    rect(x, y, 220, 162, ACCENT);
-    rect(x + 2, y + 2, 216, 158, PANEL);
+    rect(x, y, 220, 198, ACCENT);
+    rect(x + 2, y + 2, 216, 194, PANEL);
     text("BUILT IN APPS", x + 14, y + 12, ACCENT, 1);
     rect(x + 8, y + 34, 204, 1, MUTED);
     text("CARSONSHELL", x + 14, y + 48, TEXT, 1);
-    text("SYSTEM INFO", x + 14, y + 84, TEXT, 1);
-    text("CARSONBROWSE BETA", x + 14, y + 120, ACCENT, 1);
+    text("SYSTEM INFO", x + 14, y + 80, TEXT, 1);
+    text("CARSONBROWSE BETA", x + 14, y + 112, ACCENT, 1);
+    text("SYSTEM SETTINGS", x + 14, y + 144, TEXT, 1);
 }
 
 static void draw_terminal_history(void);
@@ -510,6 +560,10 @@ static void draw_desktop(void)
         info_w=fb->width>info_x+24?fb->width-info_x-24:0;
         window_x[0]=term_x; window_y[0]=term_y; window_w[0]=term_w; window_h[0]=term_h;
         window_x[1]=info_x; window_y[1]=term_y+36; window_w[1]=info_w; window_h[1]=210;
+        window_x[2]=fb->width>700?(fb->width-680)/2:8;
+        window_y[2]=34;
+        window_w[2]=fb->width>700?680:(fb->width>16?fb->width-16:fb->width);
+        window_h[2]=fb->height>500?fb->height-80:(fb->height>50?fb->height-50:fb->height);
         geometry_initialized=1;
         if(diagnose) serial_write("CarsonWM geometry: persistent bounds initialized\n");
     }
@@ -523,6 +577,9 @@ static void draw_desktop(void)
     if (window_visible[1] && !window_minimized[1])
         draw_window(window_x[1], window_y[1], window_w[1], window_h[1],
                     "SYSTEM INFO", 1, diagnose);
+    if (window_visible[2] && !window_minimized[2])
+        draw_window(window_x[2], window_y[2], window_w[2], window_h[2],
+                    "SYSTEM SETTINGS", 2, diagnose);
     if (window_visible[0] && !window_minimized[0])
         draw_terminal_history();
     if (diagnose) serial_write("CarsonWM diagnostic: both window draws completed\n");
@@ -538,8 +595,64 @@ static void draw_desktop(void)
     }
     if (diagnose) serial_write("CarsonWM diagnostic: system info content completed\n");
 
+    if (window_visible[2] && !window_minimized[2]) {
+        uint64_t sx=window_x[2], sy=window_y[2], sw=window_w[2], sh=window_h[2];
+        uint64_t side=sw>190?166:sw/3;
+        rect(sx+8,sy+36,side,sh>48?sh-44:sh,theme_sidebar);
+        rect(sx+8+side,sy+36,1,sh>48?sh-44:sh,MUTED);
+        static const char *pages[6]={"SYSTEM","DISPLAY","APPEARANCE","THEMES","NETWORK","ABOUT"};
+        for(unsigned p=0;p<6;++p) {
+            uint64_t py=sy+52+p*34;
+            if(settings_page==p) rect(sx+14,py-5,side>18?side-12:side,27,theme_titlebar);
+            text(pages[p],sx+22,py,TEXT,1);
+        }
+        uint64_t cx=sx+side+28, cy=sy+56;
+        text(settings_page==0?"SYSTEM":settings_page==1?"DISPLAY":
+             settings_page==2?"APPEARANCE":settings_page==3?"THEMES":settings_page==4?"NETWORK":"ABOUT",
+             cx,cy,ACCENT,2);
+        rect(cx,cy+26,sw>side+56?sw-side-64:16,1,MUTED);
+        if(settings_page==0) {
+            text("CARSONOS HYBRID",cx,cy+48,TEXT,1);
+            text("KERNEL: X86_64",cx,cy+78,TEXT,1);
+            text("BOOTLOADER: LIMINE",cx,cy+104,TEXT,1);
+            text("WINDOW MANAGER: CARSONWM",cx,cy+130,TEXT,1);
+            text("SETTINGS SERVICE: EARLY PREVIEW",cx,cy+156,MUTED,1);
+        } else if(settings_page==1) {
+            text("FRAMEBUFFER DISPLAY: ACTIVE",cx,cy+48,TEXT,1);
+            text(fb->bpp==32?"PIXEL FORMAT: 32-BIT":"PIXEL FORMAT: 24-BIT",cx,cy+78,TEXT,1);
+            text("BRIGHTNESS CONTROL: NOT AVAILABLE",cx,cy+112,MUTED,1);
+            text("DISPLAY SCALING: NOT IMPLEMENTED",cx,cy+140,MUTED,1);
+        } else if(settings_page==2) {
+            text("COLOR SCHEME: ACTIVE THEME",cx,cy+48,TEXT,1);
+            text("ACCENT COLOR: THEME CONTROLLED",cx,cy+78,TEXT,1);
+            rect(cx,cy+108,42,18,ACCENT);
+            text("CHOOSE A THEME ON THE THEMES PAGE",cx,cy+144,MUTED,1);
+        } else if(settings_page==3) {
+            text("SELECT A DESKTOP THEME",cx,cy+48,TEXT,1);
+            text("DEFAULT - BLUE ACCENT",cx,cy+84,active_theme==THEME_DEFAULT?ACCENT:TEXT,1);
+            rect(cx,cy+104,sw>side+56?sw-side-64:16,2,active_theme==THEME_DEFAULT?ACCENT:MUTED);
+            text("CUSTOM - ORIGINAL TEAL LOOK",cx,cy+132,active_theme==THEME_CUSTOM?ACCENT:TEXT,1);
+            rect(cx,cy+152,sw>side+56?sw-side-64:16,2,active_theme==THEME_CUSTOM?ACCENT:MUTED);
+            text("CHRISTMAS - RED AND GREEN",cx,cy+180,active_theme==THEME_CHRISTMAS?ACCENT:TEXT,1);
+            rect(cx,cy+200,sw>side+56?sw-side-64:16,2,active_theme==THEME_CHRISTMAS?ACCENT:MUTED);
+            text("CLICK A THEME TO APPLY IT",cx,cy+236,MUTED,1);
+        } else if(settings_page==4) {
+            text(e1000_is_ready()?"ETHERNET: CONTROLLER READY":"ETHERNET: NOT READY",cx,cy+48,TEXT,1);
+            text(e1000_is_ready()?(e1000_link_up()?"LINK: UP":"LINK: DOWN"):"LINK: UNAVAILABLE",cx,cy+78,TEXT,1);
+            text("DHCP / IP CONFIGURATION: NOT IMPLEMENTED",cx,cy+112,MUTED,1);
+            text("WI-FI SUPPORT: NOT IMPLEMENTED",cx,cy+140,MUTED,1);
+        } else {
+            text("CARSONOS HYBRID",cx,cy+48,TEXT,1);
+            text("AN EXPERIMENTAL X86_64 OPERATING SYSTEM",cx,cy+78,TEXT,1);
+            text("BUILT WITH C, NASM, AND LIMINE",cx,cy+104,TEXT,1);
+            text("PROJECT: CARJAM120443-NETIZEN",cx,cy+140,MUTED,1);
+        }
+        text("THEMES APPLY NOW - SAVING AFTER REBOOT NOT AVAILABLE",
+             cx,sh>34?sy+sh-28:sy+8,MUTED,1);
+    }
+
     if (diagnose) serial_write("CarsonWM diagnostic: taskbar drawing started\n");
-    rect(0, fb->height - 30, fb->width, 30, 0x101E30);
+    rect(0, fb->height - 30, fb->width, 30, PANEL);
     rect(0, fb->height - 30, fb->width, 2, ACCENT);
     text("CARSONOS", 12, fb->height - 20, ACCENT, 1);
     text("TAB: SWITCH WINDOW", 120, fb->height - 20, MUTED, 1);
@@ -548,7 +661,7 @@ static void draw_desktop(void)
     if (diagnose) serial_write("CarsonWM diagnostic: app menu drawing started\n");
     draw_app_menu();
     if (diagnose) serial_write("CarsonWM diagnostic: app menu drawing completed\n");
-    if (window_visible[0] && !window_minimized[0])
+    if (focused_window == 0 && window_visible[0] && !window_minimized[0])
         draw_input(0);
     if (diagnose) serial_write("CarsonWM diagnostic: terminal input area painted\n");
     /* This lamp reports that the kernel is running, not measured CPU usage. */
@@ -599,6 +712,11 @@ void carson_exception_handler(struct exception_frame *f) {
     serial_write("\nRIP: "); serial_write_hex(f->rip);
     serial_write("\nCS: "); serial_write_hex(f->cs);
     serial_write("\nRFLAGS: "); serial_write_hex(f->rflags);
+    if (f->vector == 14) {
+        uint64_t cr2;
+        __asm__ volatile ("mov %%cr2, %0" : "=r"(cr2));
+        serial_write("\nCR2: "); serial_write_hex(cr2);
+    }
     serial_write("\n");
     if (fb) {
         char v[17]; uint64_t w=fb->width,h=fb->height;
@@ -1044,7 +1162,13 @@ static void keyboard_poll(void)
     if (sc & 0x80) return;
 
     if (sc == 0x0F) {
-        focused_window ^= 1u;
+        for(unsigned step=1;step<=3;++step) {
+            unsigned next=(focused_window+step)%3;
+            if(window_visible[next]&&!window_minimized[next]) {
+                focused_window=next;
+                break;
+            }
+        }
         draw_desktop();
         if (alt_pressed) draw_switcher();
         return;
@@ -1163,7 +1287,9 @@ static void mouse_init(void)
 static void handle_mouse_click(void)
 {
     /* Check title-bar controls before ordinary window focus. */
-    for (unsigned id = 0; id < 2; ++id) {
+    /* Hit-test in reverse paint order so the topmost window receives clicks. */
+    for (unsigned order = 0; order < 3; ++order) {
+        unsigned id = 2 - order;
         if (!window_visible[id] || window_minimized[id]) continue;
         uint64_t x = window_x[id], y = window_y[id];
         uint64_t w = window_w[id];
@@ -1181,8 +1307,11 @@ static void handle_mouse_click(void)
                     window_maximized[id]=1;
                 } else {
                     window_x[id]=drag_offset_x; window_y[id]=drag_offset_y;
-                    window_w[id]=id==0?(fb->width*59/100):info_w;
-                    window_h[id]=id==0?(fb->height>86?fb->height-86:fb->height):210;
+                    window_w[id]=id==0?(fb->width*59/100):
+                                 (id==1?info_w:(fb->width>700?680:fb->width-16));
+                    window_h[id]=id==0?(fb->height>86?fb->height-86:fb->height):
+                                 (id==1?210:(fb->height>500?fb->height-80:fb->height-50));
+                    if(id==2) { window_x[id]=fb->width>700?(fb->width-680)/2:8; window_y[id]=34; }
                     window_maximized[id]=0;
                 }
             } else {
@@ -1198,6 +1327,25 @@ static void handle_mouse_click(void)
             drag_offset_x=mouse_x-x; drag_offset_y=mouse_y-y;
             return;
         }
+        if (!app_menu_open && mouse_x >= x && mouse_x < x + w &&
+            mouse_y >= y + 27 && mouse_y < y + window_h[id]) {
+            focused_window=id;
+            if (id == 2 && mouse_x < x + 184) {
+                uint64_t local_y=mouse_y-y;
+                if(local_y>=43 && local_y<77) settings_page=0;
+                else if(local_y>=77 && local_y<111) settings_page=1;
+                else if(local_y>=111 && local_y<145) settings_page=2;
+                else if(local_y>=145 && local_y<179) settings_page=3;
+                else if(local_y>=179 && local_y<213) settings_page=4;
+                else if(local_y>=213 && local_y<247) settings_page=5;
+            } else if (id == 2 && settings_page == 3) {
+                uint64_t local_y=mouse_y-y;
+                if(local_y>=95 && local_y<145) apply_theme(THEME_DEFAULT);
+                else if(local_y>=145 && local_y<195) apply_theme(THEME_CUSTOM);
+                else if(local_y>=195 && local_y<245) apply_theme(THEME_CHRISTMAS);
+            }
+            return;
+        }
     }
 
     uint64_t taskbar_y = fb->height - 30;
@@ -1210,14 +1358,14 @@ static void handle_mouse_click(void)
         uint64_t x = app_menu_x();
         uint64_t y = app_menu_y();
         if (mouse_x >= x && mouse_x < x + 220 &&
-            mouse_y >= y + 36 && mouse_y < y + 70) {            focused_window = 0;
+            mouse_y >= y + 36 && mouse_y < y + 76) {            focused_window = 0;
             window_visible[0] = 1;
             window_minimized[0] = 0;
             app_menu_open = 0;
             return;
         }
         if (mouse_x >= x && mouse_x < x + 220 &&
-            mouse_y >= y + 72 && mouse_y < y + 106) {
+            mouse_y >= y + 76 && mouse_y < y + 108) {
             focused_window = 1;
             window_visible[1] = 1;
             window_minimized[1] = 0;
@@ -1225,7 +1373,7 @@ static void handle_mouse_click(void)
             return;
         }
         if (mouse_x >= x && mouse_x < x + 220 &&
-            mouse_y >= y + 108 && mouse_y < y + 144) {
+            mouse_y >= y + 108 && mouse_y < y + 140) {
             focused_window = 0;
             window_visible[0] = 1;
             window_minimized[0] = 0;
@@ -1237,8 +1385,16 @@ static void handle_mouse_click(void)
             terminal_output_row += 4;
             return;
         }
+        if (mouse_x >= x && mouse_x < x + 220 &&
+            mouse_y >= y + 140 && mouse_y < y + 176) {
+            focused_window=2;
+            window_visible[2]=1;
+            window_minimized[2]=0;
+            app_menu_open=0;
+            return;
+        }
         if (mouse_x < x || mouse_x >= x + 220 ||
-            mouse_y < y || mouse_y >= y + 162)
+            mouse_y < y || mouse_y >= y + 198)
             app_menu_open = 0;
     }
 }
