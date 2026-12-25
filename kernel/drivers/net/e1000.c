@@ -48,9 +48,14 @@ int e1000_init(const struct pci_device_info *d){
  uint64_t mmio=(uint64_t)(bar&~0xFu);if(!mmio||UINT64_MAX-memory_hhdm_offset()<mmio){failure_stage=4;return 0;}
  /* PCI memory decoding and bus mastering must be enabled before the
   * first MMIO access and before the device can issue DMA transactions. */
+ /* Emit a breadcrumb before each operation so a fault can be localized. */
+ regs=0;
  if(!pci_enable_memory_bus_master(d)){failure_stage=5;return 0;}
  regs=(volatile uint32_t *)memory_map_mmio(mmio, 0x6000u);
  if(!regs){failure_stage=6;return 0;}
+ /* Do not touch device registers until the MMIO mapping has returned. */
+ uint32_t probe=rd(STATUS);
+ (void)probe;
  uint64_t rp=phys(rx_ring),tp=phys(tx_ring);if(rp==UINT64_MAX||tp==UINT64_MAX||(rp&15u)||(tp&15u)){failure_stage=7;return 0;}
  for(unsigned i=0;i<RING_COUNT;++i){uint64_t rb=phys(rx_buffers[i]),tb=phys(tx_buffers[i]);if(rb==UINT64_MAX||tb==UINT64_MAX){failure_stage=8;return 0;}
   rx_ring[i].address=rb;rx_ring[i].length=0;rx_ring[i].checksum=0;rx_ring[i].status=0;rx_ring[i].errors=0;rx_ring[i].special=0;
