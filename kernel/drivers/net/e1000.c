@@ -1,6 +1,9 @@
 #include <stdint.h>
 #include "../../include/net.h"
 #include "../../include/memory.h"
+#include "../../include/arch.h"
+#define E1000_COM1 0x3F8
+static void e1000_log(const char *s){while(*s){while((arch_inb(E1000_COM1+5)&0x20u)==0)__asm__ volatile("pause");arch_outb(E1000_COM1,(uint8_t)*s++);}}
 #define CTRL 0x0000
 #define STATUS 0x0008
 #define RCTL 0x0100
@@ -50,12 +53,16 @@ int e1000_init(const struct pci_device_info *d){
   * first MMIO access and before the device can issue DMA transactions. */
  /* Emit a breadcrumb before each operation so a fault can be localized. */
  regs=0;
- if(!pci_enable_memory_bus_master(d)){failure_stage=5;return 0;}
+ e1000_log("E1000: enabling PCI memory + bus mastering\\n");
+ if(!pci_enable_memory_bus_master(d)){failure_stage=5;e1000_log("E1000: PCI command update failed\\n");return 0;}
+ e1000_log("E1000: PCI command enabled\\n");
+ e1000_log("E1000: requesting MMIO mapping\\n");
  regs=(volatile uint32_t *)memory_map_mmio(mmio, 0x6000u);
- if(!regs){failure_stage=6;return 0;}
- /* Do not touch device registers until the MMIO mapping has returned. */
+ if(!regs){failure_stage=6;e1000_log("E1000: MMIO mapping rejected\\n");return 0;}
+ e1000_log("E1000: MMIO mapping returned; probing STATUS\\n");
  uint32_t probe=rd(STATUS);
  (void)probe;
+ e1000_log("E1000: STATUS probe completed\\n");
  uint64_t rp=phys(rx_ring),tp=phys(tx_ring);if(rp==UINT64_MAX||tp==UINT64_MAX||(rp&15u)||(tp&15u)){failure_stage=7;return 0;}
  for(unsigned i=0;i<RING_COUNT;++i){uint64_t rb=phys(rx_buffers[i]),tb=phys(tx_buffers[i]);if(rb==UINT64_MAX||tb==UINT64_MAX){failure_stage=8;return 0;}
   rx_ring[i].address=rb;rx_ring[i].length=0;rx_ring[i].checksum=0;rx_ring[i].status=0;rx_ring[i].errors=0;rx_ring[i].special=0;
