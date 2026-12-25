@@ -197,3 +197,16 @@ Added CarsonShell network commands for the existing VirtualBox E1000 driver:
 - `net dhcp`, `net ip`, `net dns`, and `net ping`: currently return explicit not-implemented messages rather than pretending to configure networking.
 
 This is a command/control milestone only. It does not add DHCP lease handling, an IP address, routing, DNS resolution, ICMP, TCP, TLS, or Wi-Fi. Build and boot the new ISO in VirtualBox, configure the VM adapter as **Intel PRO/1000 MT Desktop (82540EM)** with **NAT** or **Bridged Adapter**, and run `net status`. If the controller is not ready, try `net up`. A reported physical link is not proof of internet access.
+
+
+## 2026-12-25 — Native System Settings preview
+
+Added an initial **System Settings** window to the CarsonWM framebuffer desktop:
+
+- The built-in app menu now launches System Settings.
+- The window supports the existing CarsonWM title-bar controls, focus handling, and dragging.
+- Sidebar pages: System, Display, Appearance, Network, and About.
+- The pages report current kernel, bootloader, framebuffer format, color scheme, and E1000 link state where available.
+- Unsupported controls are explicitly labeled as unavailable or not implemented. This is a read-only UI preview; it does not claim to change hardware settings or persist preferences.
+
+**Verification status:** source implementation committed on the feature branch; the GitHub Actions build and VirtualBox interaction still need verification. Do not describe the Settings app as tested until the new ISO has been booted.
