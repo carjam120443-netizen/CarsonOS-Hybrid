@@ -339,6 +339,7 @@ static uint64_t term_x, term_y, term_w, term_h;
 static uint64_t info_x, info_w;
 static unsigned focused_window;
 static int alt_pressed;
+static int extended_scancode;
 static uint64_t mouse_x, mouse_y;
 static uint8_t mouse_packet[3];
 static unsigned mouse_packet_index;
@@ -955,6 +956,24 @@ static void keyboard_poll(void)
     if (!keyboard_ready) return;
 
     uint8_t sc = arch_inb(KBD_DATA);
+
+    /* Set-1 extended prefix: Windows keys are E0 5B (left) and E0 5C (right). */
+    if (sc == 0xE0) {
+        extended_scancode = 1;
+        return;
+    }
+    if (extended_scancode) {
+        extended_scancode = 0;
+        if (sc == 0x5B || sc == 0x5C || sc == 0xDB || sc == 0xDC) {
+            /* Toggle only on key-down; key-up must not toggle it back. */
+            if (!(sc & 0x80)) {
+                app_menu_open = !app_menu_open;
+                draw_desktop();
+            }
+        }
+        return;
+    }
+
     if (sc == 0x38) { alt_pressed = 1; return; }
     if (sc == 0xB8) { alt_pressed = 0; draw_desktop(); return; }
     if (sc == 0x2A || sc == 0x36) { shift_pressed = 1; return; }
