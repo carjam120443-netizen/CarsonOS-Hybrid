@@ -25,7 +25,7 @@
 
 The initial target is **x86_64 PCs**, with development and testing focused on virtual machines before any physical-hardware experiments.
 
-> **Project status:** Experimental beta development. The repository includes the CarsonWM desktop prototype, CarsonBrowse's text-first HTTP parser/request core, an E1000 driver prototype, CarsonNet packet-building/parsing foundations, and a native CarsonShell disk-inventory command. Live internet access, DHCP/IP configuration, HTTPS, Wi-Fi hardware support, and a complete browser UI are not implemented yet. CarsonShell includes initial `net status`, `net up`, `net help`, `disk list`, and `disk info` commands. Native disk formatting remains disabled until CarsonOS can safely select a separate data disk instead of risking the disk containing the running OS. CarsonDisk is also available as a host-side utility for preparing disposable VM image files.
+> **Project status:** Experimental beta development. The repository includes the CarsonWM desktop prototype, CarsonBrowse's offline text-first HTTP parser/request core, and a native CarsonShell disk-inventory command. Kernel networking drivers, packet stacks, and network shell commands are intentionally not included. CarsonBrowse currently has no live transport. Native disk formatting remains disabled until CarsonOS can safely select a separate data disk instead of risking the disk containing the running OS. CarsonDisk is also available as a host-side utility for preparing disposable VM image files.
 
 ## Project goals
 
@@ -144,7 +144,6 @@ The kernel ELF can be built with `make` using an x86_64 GCC toolchain and NASM. 
 - [ ] Print kernel diagnostics and inspect boot information
 - [ ] Add GDT/IDT and interrupt handling
 - [ ] Implement physical and virtual memory management
-- [x] Add initial E1000 driver and CarsonNet packet foundations (hardware integration still pending)
 - [x] Add CarsonBrowse beta HTTP parser/request core (live transport pending)
 - [ ] Add basic drivers and a kernel debugging interface
 - [ ] Define the system-call ABI
